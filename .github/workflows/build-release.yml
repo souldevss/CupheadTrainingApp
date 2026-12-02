@@ -25,7 +25,8 @@ jobs:
         shell: pwsh
         run: |
           $project = [xml](Get-Content -LiteralPath CupheadTrainingApp.csproj -Raw)
-          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.Substring(1) } else { $project.Project.PropertyGroup.Version + '-ci.' + $env:GITHUB_RUN_NUMBER }
+          $projectVersion = $project.SelectSingleNode('/Project/PropertyGroup/Version').InnerText
+          $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.Substring(1) } else { "$projectVersion-ci.$env:GITHUB_RUN_NUMBER" }
           ./scripts/Publish.ps1 -Version $version
       - name: Upload build download
         uses: actions/upload-artifact@v4
