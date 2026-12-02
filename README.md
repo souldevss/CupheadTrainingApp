@@ -2,7 +2,7 @@
 
 Practice tracker for Cuphead speedruns on Windows. Records clears, deaths, and playtime automatically, with graphs to follow your progress.
 
-**[Download v1.5.2](https://github.com/souldevss/CupheadTrainingApp/releases/tag/v1.5.2)** · [Release notes](release-notes/v1.5.2.md) · [Web training table](https://souldevss.github.io/CupheadTrainingTable/)
+**[Download v1.5.3](https://github.com/souldevss/CupheadTrainingApp/releases/tag/v1.5.3)** · [Release notes](release-notes/v1.5.3.md) · [Web training table](https://souldevss.github.io/CupheadTrainingTable/)
 
 > [!CAUTION]
 > **Windows may block the app, even if an earlier version worked.**
@@ -13,7 +13,7 @@ Practice tracker for Cuphead speedruns on Windows. Records clears, deaths, and p
 
 ## Install
 
-1. Download `CupheadTrainingApp-1.5.2-win-x64.zip` from the release page.
+1. Download `CupheadTrainingApp-1.5.3-win-x64.zip` from the release page.
 2. Extract the **whole ZIP** and open `CupheadTrainingApp.exe`.
 3. Launch Cuphead. The watcher status shows when the app connects.
 
@@ -48,7 +48,7 @@ dotnet build .\CupheadTrainingApp.csproj -c Release
 dotnet run --project .\CupheadTrainingApp.csproj -c Release
 ```
 
-For a ZIP with .NET included, run `powershell -ExecutionPolicy Bypass -File .\scripts\Publish.ps1 -Version 1.5.2`. The ZIP and SHA-256 checksum appear in `artifacts/`. Releases are built automatically when a version tag is pushed with matching notes in `release-notes/`.
+For a ZIP with .NET included, run `powershell -ExecutionPolicy Bypass -File .\scripts\Publish.ps1 -Version 1.5.3`. The ZIP and SHA-256 checksum appear in `artifacts/`. Releases are built automatically when a version tag is pushed with matching notes in `release-notes/`.
 
 **To do:** Balance DLC times.
 

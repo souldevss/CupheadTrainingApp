@@ -75,8 +75,8 @@ internal sealed partial class NativeForm {
 
  }
  void PaintGraphFooter(Graphics g,RectangleF bounds,bool percent,GraphFrame presented=null){var frame=presented??graphDisplayed;if(frame==null)return;
-  string leftLabel=percent?d.Percent(frame.Start*100):d.T("autolog.clears-range").Replace("{start}",((int)Math.Floor(frame.Start*(graphClearCount-1))+1).ToString()).Replace("{end}",((int)Math.Floor(frame.Start*(graphClearCount-1))+1).ToString());
-  string rightLabel=percent?d.Percent((frame.Start+frame.Span)*100):d.T("autolog.clears-range").Replace("{start}",Math.Min(graphClearCount,(int)Math.Ceiling((frame.Start+frame.Span)*(graphClearCount-1))+1).ToString()).Replace("{end}",Math.Min(graphClearCount,(int)Math.Ceiling((frame.Start+frame.Span)*(graphClearCount-1))+1).ToString());
+  string leftLabel=percent?d.Percent(frame.Start*100):((int)Math.Floor(frame.Start*(graphClearCount-1))+1).ToString();
+  string rightLabel=percent?d.Percent((frame.Start+frame.Span)*100):Math.Min(graphClearCount,(int)Math.Ceiling((frame.Start+frame.Span)*(graphClearCount-1))+1).ToString();
   TextAt(g,leftLabel,bounds.X,bounds.Bottom+3,bounds.Width/2,10,d.Muted);using var format=new StringFormat{Alignment=StringAlignment.Far};using var ink=new SolidBrush(d.Muted);g.DrawString(rightLabel,FontAt(10),ink,new RectangleF(bounds.X+bounds.Width/2,bounds.Bottom+10,bounds.Width/2,15),format);
  }
  GraphCurve SelectOverallCurve(GraphFrame frame){

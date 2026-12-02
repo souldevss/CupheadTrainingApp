@@ -1,51 +1,40 @@
-using System.Text.Json.Nodes;
 namespace CupheadTrainingApp.Native;
+
 internal sealed partial class NativeForm
 {
     void ComparisonGraph(Graphics g, float x, float y, float w)
     {
-        Box(g, new RectangleF(x, y, w, 385));
-        TextAt(g, d.T("autolog.comparison-title"), x + 14, y + 8, w - 28, 22, d.Heading);
-        float left = x + 70, right = x + w - 55, top = y + 95, bottom = y + 330;
-        Fill(g, d.Heading, new RectangleF(left, y + 56, 12, 16));
-        TextAt(g, d.T("autolog.playtime"), left + 20, y + 50, 170, 14, d.Heading);
-        using (var keyPen = new Pen(d.Heading, 1.5f)) g.DrawRectangle(keyPen, right - 95, y + 56, 12, 16);
-        TextAt(g, d.T("autolog.clears-label"), right - 75, y + 50, 120, 14, d.Heading);
-        var bosses = d.Bosses.ToArray();
-        double peakTime = bosses.Max(b => Stat(Design.S(b, "name")).TotalPlaytimeSeconds);
-        double[] timeSteps = { 1, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 14400, 28800 };
-        double timeStep = timeSteps.FirstOrDefault(step => step >= peakTime / 4);
-        if (timeStep == 0) timeStep = Math.Ceiling(peakTime / 4 / 3600) * 3600;
-        double maxTime = timeStep * 4;
-        int peakClears = Math.Max(1, bosses.Max(b => Stat(Design.S(b, "name")).Clears));
-        double clearScale = Math.Pow(10, Math.Floor(Math.Log10(Math.Max(1, peakClears / 4d))));
-        int clearStep = Math.Max(1, (int)(Math.Ceiling(peakClears / 4d / clearScale) * clearScale));
-        double maxClears = clearStep * 4;
-        string AxisTime(double seconds) => seconds >= 3600 ? (seconds / 3600).ToString("0.#") + "h" : seconds >= 60 ? (seconds / 60).ToString("0.#") + "m" : seconds.ToString("0.#") + "s";
-        for (int i = 0; i < 5; i++)
+        var rows = d.Bosses.Select(boss => {
+            var name = Design.S(boss, "name");
+            return (Name: name, Color: Design.C(Design.S(boss, "background")), Stats: Stat(name));
+        }).ToArray();
+        const float rowHeight = 22;
+        float top = y + 66, height = 76 + rows.Length * rowHeight;
+        Box(g, new RectangleF(x, y, w, height));
+        TextAt(g, d.T("autolog.comparison-title"), x + 14, y + 5, w - 28, 22, d.Heading);
+        const float valueWidth = 86, portraitSize = 22, centerGap = 14;
+        float middle = x + w / 2, left = x + valueWidth;
+        float half = middle - centerGap - left;
+        TextAt(g, d.T("autolog.clears-label"), left, y + 39, half, 14, d.Heading, true);
+        TextAt(g, d.T("autolog.playtime"), middle + centerGap, y + 39, half, 14, d.Heading, true);
+        int maxClears = Math.Max(1, rows.Select(row => row.Stats.Clears).DefaultIfEmpty().Max());
+        double maxTime = Math.Max(1, rows.Select(row => row.Stats.TotalPlaytimeSeconds).DefaultIfEmpty().Max());
+        foreach (var row in rows)
         {
-            float yy = bottom - (bottom - top) * i / 4;
-            Line(g, Blend(d.Border, d.Panel, .4f), left, yy, right, yy);
-            TextAt(g, AxisTime(maxTime * i / 4), x + 8, yy - 10, 58, 12, d.Muted);
-            TextAt(g, (clearStep * i).ToString(), right + 8, yy - 10, 42, 12, d.Muted);
+            float clears = MathF.Round(half * row.Stats.Clears / maxClears);
+            float time = MathF.Round((float)(half * row.Stats.TotalPlaytimeSeconds / maxTime));
+            float clearTip = middle - centerGap - clears, timeTip = middle + centerGap + time;
+            string count = row.Stats.Clears.ToString();
+            float countWidth = MathF.Ceiling(g.MeasureString(count, FontAt(12), PointF.Empty, StringFormat.GenericTypographic).Width) + 1;
+            TextAt(g, count, clearTip - 4 - countWidth, top, countWidth, 12, d.Muted);
+            Fill(g, row.Color, new RectangleF(clearTip, top + 5, clears, 12));
+            Fill(g, row.Color, new RectangleF(middle + centerGap, top + 5, time, 12));
+            ImageAt(g, d.Portrait(row.Name), new RectangleF(middle - portraitSize / 2, top, portraitSize, portraitSize));
+            TextAt(g, Design.Duration(row.Stats.TotalPlaytimeSeconds), timeTip + 4, top, x + w - timeTip - 8, 12, d.Muted);
+            Hit(new RectangleF(x + 6, top, w - 12, rowHeight), () => OpenBoss(row.Name));
+            top += rowHeight;
         }
-        float stepWidth = (right - left) / bosses.Length;
-        foreach (var (boss, i) in bosses.Select((boss, i) => (boss, i)))
-        {
-            string name = Design.S(boss, "name"); var stats = Stat(name);
-            float xx = left + (i + .5f) * stepWidth, bw = Math.Min(14, stepWidth * .3f);
-            float timeHeight = (float)(stats.TotalPlaytimeSeconds / maxTime) * (bottom - top);
-            float clearHeight = (float)(stats.Clears / maxClears) * (bottom - top);
-            Color color = Design.C(Design.S(boss, "background"));
-            Fill(g, color, new RectangleF(xx - bw - 2, bottom - timeHeight, bw, timeHeight));
-            var clears = new RectangleF(xx + 2, bottom - clearHeight, bw, clearHeight);
-            Fill(g, Blend(color, d.Panel, .15f), clears);
-            using (var pen = new Pen(color, 1.5f)) g.DrawRectangle(pen, clears.X, clears.Y, clears.Width, clears.Height);
-            ImageAt(g, d.Portrait(name), new RectangleF(xx - 13, bottom + 10, 26, 26));
-            Hit(new RectangleF(xx - stepWidth / 2, top, stepWidth, bottom - top + 38),
-                () => OpenBoss(name),
-                $"{d.Name(name)} · {d.T("autolog.playtime")}: {Design.Duration(stats.TotalPlaytimeSeconds)} · {d.T("autolog.clears-label")}: {stats.Clears}");
-        }
-        contentHeight = y + 420;
+
+        contentHeight = y + height + 6;
     }
 }

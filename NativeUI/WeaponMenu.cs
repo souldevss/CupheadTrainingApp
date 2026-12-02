@@ -50,6 +50,7 @@ internal sealed partial class NativeForm
         for (int i = 0; i < 2; i++)
         {
             bool charge = i == 1;
+            if (d.Category == (charge ? "DLC:charge" : "DLC:lobber")) continue;
             var hit = new RectangleF(center + 95 + 34 * i, 17, 30, 29);
             Hit(hit, () =>
             {
@@ -72,10 +73,10 @@ internal sealed partial class NativeForm
             var box = new RectangleF(weaponMenuBounds.X + i * 34 - (1 - amount) * weaponMenuBounds.Width,
                 weaponMenuBounds.Y, 30, 29);
             Fill(g, Design.C(charge ? "#f4cb53" : "#9364d5"), box);
-            Color ink = Design.C("#241832");
+
             if (d.Category == (charge ? "DLC:charge" : "DLC:lobber"))
             {
-                using var border = new Pen(ink, 2);
+                using var border = new Pen(Color.White, 2);
                 g.DrawRectangle(border, box.X + 1, box.Y + 1, 28, 27);
             }
             ImageAt(g, charge ? "assets/icons/charge.png" : "assets/icons/lobber.png", new RectangleF(box.X+3.5f, box.Y+3, 23, 23));

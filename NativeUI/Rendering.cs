@@ -35,7 +35,7 @@ internal sealed partial class NativeForm {
  partial void RecordComparisonPaint();
  void RenderScene(Graphics g){sceneBuilds++;
   g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.PixelOffsetMode=PixelOffsetMode.HighQuality;g.ScaleTransform(RenderScale*zoom,RenderScale*zoom);
-  float w=ViewWidth,h=ViewHeight;hits.Clear();weaponMenuBounds=RectangleF.Empty;graphBox=sliderBox=RectangleF.Empty;graphPanelPaint=null;graphPlotPaint=null;graphSliderPaint=graphDataPaint=null;graphPanelWorld=RectangleF.Empty;contentHeight=0;
+  float w=ViewWidth,h=ViewHeight;hits.Clear();buttonArt.Clear();weaponMenuBounds=RectangleF.Empty;graphBox=sliderBox=RectangleF.Empty;graphPanelPaint=null;graphPlotPaint=null;graphSliderPaint=graphDataPaint=null;graphPanelWorld=RectangleF.Empty;contentHeight=0;
   DrawCachedBackground(g,w,h);
   g.TranslateTransform(0,-scroll.Value/zoom);Header(g,w);
   float left=page=="log"?78:Math.Max(12,(w-1180)/2),width=Math.Min(1180,w-left-12),y=page=="log"?132:136;

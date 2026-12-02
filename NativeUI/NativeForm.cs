@@ -80,33 +80,79 @@ internal sealed partial class NativeForm : Form
     void Box(Graphics g, RectangleF r, Color? color = null,float borderWidth=1,float shadow=3) { Fill(g, d.Shadow, new RectangleF(r.X + shadow, r.Y + shadow, r.Width, r.Height)); Fill(g, color ?? d.Panel, r); using var p = new Pen(d.Light?Design.C("#665579"):Design.C("#09070c"),borderWidth); g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height); }
     void Hit(RectangleF r, Action action, string label = null, bool fixedPosition = false, bool caption = false) { hits.Add((new RectangleF(r.X * zoom, (r.Y - (fixedPosition ? 0 : scroll.Value / zoom)) * zoom, r.Width * zoom, r.Height * zoom), action, label, caption)); }
     void Button(Graphics g,string label,RectangleF box,Action action,Color? color=null,string icon=null,bool fixedPosition=false) {
-        Color bg=color??d.Deep;Fill(g,bg,box);
-        bool selected=bg.ToArgb()==d.Selection.ToArgb();Color ink=selected?(d.Light?d.Heading:Design.C("#45494d")):d.Ink;
-        if(icon!=null)ImageAt(g,icon,new RectangleF(box.X+6,box.Y+4,28,28));
-        TextAt(g,label,box.X+(icon==null?3:label.Length>0?43:38),box.Y+4,box.Width-(icon==null?6:label.Length>0?48:42),14,ink,icon==null);
-        Hit(box,action,null,fixedPosition);
+        void Draw(Graphics target, RectangleF area)
+        {
+            Color bg = color ?? d.Deep;
+            Fill(target, bg, area);
+            bool selected = bg.ToArgb() == d.Selection.ToArgb();
+            Color ink = selected ? (d.Light ? d.Heading : Design.C("#45494d")) : d.Ink;
+            if (icon != null) {
+                float side = area.Height - 12;
+                ImageAt(target, icon, new RectangleF(area.X + 6, area.Y + 4, side, side));
+            }
+            if (label.Length > 0) {
+                float inset = icon == null ? 3 : 43;
+                TextAt(target, label, area.X + inset, area.Y + (area.Height - 26) / 2, area.Width - inset - 3, 14, ink, icon == null);
+            }
+        }
+        Draw(g, box);
+        if (action == null) return;
+        Hit(box, action, null, fixedPosition);
+        RegisterButtonArt(Draw);
     }
     static readonly string[] MainPages = {"training","log","table","backups","info"};
     void Header(Graphics g,float w){
         float cx=w/2;Button(g,d.T("ui.check-for-updates"),new RectangleF(12,17,139,28),CheckUpdates);
         string[] keys={"1-1","legacy","DLC:lobber"},names={"1.1+","Legacy","DLC"};float[] widths={45,61,47};Color[] colors={Design.C("#9370db"),Design.C("#20b2aa"),Design.C("#9fe2bf")};float bx=cx-81;
-        if(page is "training" or "log" or "table")for(int i=0;i<3;i++){int index=i;var r=new RectangleF(bx,17,widths[i],29);Fill(g,d.Shadow,new RectangleF(r.X+3,r.Y+3,r.Width,r.Height));Fill(g,colors[i],r);bool active=d.Category.Split(':')[0]==keys[i].Split(':')[0];Color ink=i==0?Color.White:Design.C("#173c30");if(active){using var outline=new Pen(ink,2);g.DrawRectangle(outline,r.X+1,r.Y+1,r.Width-2,r.Height-2);}TextAt(g,names[i],r.X+3,r.Y+3,r.Width-6,13,ink,true);Hit(r,()=>{StartWeaponMenu(keys[index].StartsWith("DLC"));d.Category=keys[index];bossName=null;chartZoom=1;chartOffset=0;graphIdentity=null;focusedOverallBoss=null;RefreshStats();});bx+=widths[i]+5;}
+        if(page is "training" or "log" or "table")for(int i=0;i<3;i++){int index=i;var r=new RectangleF(bx,17,widths[i],29);Fill(g,d.Shadow,new RectangleF(r.X+3,r.Y+3,r.Width,r.Height));
+            bool active=d.Category.Split(':')[0]==keys[i].Split(':')[0];
+            void DrawCategory(Graphics target, RectangleF area)
+            {
+                Fill(target,colors[index],area);
+                if(active){using var outline=new Pen(Color.White,2);target.DrawRectangle(outline,area.X+1,area.Y+1,area.Width-2,area.Height-2);}
+                TextAt(target,names[index],area.X+3,area.Y+(area.Height-23)/2,area.Width-6,13,index==0?Color.White:Design.C("#173c30"),true);
+            }
+            DrawCategory(g,r);if(!active){Hit(r,()=>{StartWeaponMenu(keys[index].StartsWith("DLC"));d.Category=keys[index];bossName=null;chartZoom=1;chartOffset=0;graphIdentity=null;focusedOverallBoss=null;RefreshStats();});RegisterButtonArt(DrawCategory);}bx+=widths[i]+5;}
         LayoutWeaponMenu(cx);
         HeaderIcon(g,"assets/icons/"+(d.Language=="en"?"br flag.png":"us flag.png"),new RectangleF(w-84,17,34,30),()=>{d.Language=d.Language=="en"?"pt-BR":"en";Invalidate();});HeaderIcon(g,"assets/icons/"+(d.Light?"dark mode.png":"light mode.png"),new RectangleF(w-44,17,30,30),()=>{d.Light=!d.Light;Invalidate();});
         string[] labels={d.T("nav.training"),d.T("autolog.title"),d.T("nav.time-table"),"",""},icons={"training.png","boss-log.png","time-table.png","backups.png","info.png"};
         bool named=w>=1120;float[] navWidths=named?new[]{99f,128f,116f,40f,40f}:new[]{40f,40f,40f,40f,40f};float total=navWidths.Sum()+37,x=cx-total/2;Box(g,new RectangleF(x,62,total,50),d.Deep,2);x+=5;
-        for(int i=0;i<5;i++){string target=MainPages[i];if(i==3){Line(g,d.Border,x+2,67,x+2,105);x+=11;}var r=new RectangleF(x,67,navWidths[i],40);Button(g,named?labels[i]:"",r,()=>Navigate(target),page==target?d.Selection:d.Deep,"assets/icons/"+icons[i]);if(i>=3)Hit(r,()=>Navigate(target),d.T(i==3?"nav.backups":"ui.info-aria"));x+=navWidths[i]+4;}
+        for(int i=0;i<5;i++){string target=MainPages[i];if(i==3){Line(g,d.Border,x+2,67,x+2,105);x+=11;}var r=new RectangleF(x,67,navWidths[i],40);Button(g,named?labels[i]:"",r,page==target?null:()=>Navigate(target),page==target?d.Selection:d.Deep,"assets/icons/"+icons[i]);if(i>=3 && page!=target)Hit(r,()=>Navigate(target),d.T(i==3?"nav.backups":"ui.info-aria"));x+=navWidths[i]+4;}
         Line(g,d.Border,12,118,w-12,118,2);
     }
-    void HeaderIcon(Graphics g,string path,RectangleF rect,Action action){ImageAt(g,path,rect);Hit(rect,action);}
+    void HeaderIcon(Graphics g,string path,RectangleF rect,Action action){ImageAt(g,path,rect);Hit(rect,action);RegisterButtonArt((target,area)=>ImageAt(target,path,area));}
     void Training(Graphics g,float x,float y,float w){
         float start=x+w/2-195;TextAt(g,d.T("training.comparison"),start,y,110,13,d.Muted);
-        void Radio(float xx,string text,bool selected,Action action){using var pen=new Pen(d.Border);g.DrawEllipse(pen,xx,y+7,12,12);if(selected){using var brush=new SolidBrush(d.Selection);g.FillEllipse(brush,xx+3,y+10,6,6);}TextAt(g,text,xx+18,y,105,13);Hit(new RectangleF(xx,y,100,28),action);}
+        void Radio(float xx,string text,bool selected,Action action){using var pen=new Pen(d.Border);g.DrawEllipse(pen,xx,y+7,12,12);if(selected){using var brush=new SolidBrush(d.Selection);g.FillEllipse(brush,xx+3,y+10,6,6);}TextAt(g,text,xx+18,y,105,13);if(!selected)Hit(new RectangleF(xx,y,18+Math.Min(105,g.MeasureString(text,FontAt(13)).Width),28),action);}
         Radio(start+113,d.T("training.pb"),!averageComparison,()=>{averageComparison=false;Invalidate();});Radio(start+175,d.T("training.average-of"),averageComparison,()=>{averageComparison=true;Invalidate();});
         var input=new RectangleF(start+305,y,66,26);Fill(g,d.Deep,input);using(var pen=new Pen(editingCount?d.Selection:d.Border))g.DrawRectangle(pen,input.X,input.Y,input.Width,input.Height);TextAt(g,editingCount?countEditText:comparisonCount.ToString(),input.X+6,input.Y+2,input.Width-12,13);Hit(input,()=>{editingCount=true;countEditText=comparisonCount.ToString();countReplace=true;Invalidate();});
         y+=42;float board = w - 240, col = (board - 12) / 2; int idx = 0; float[] cy = { y, y }; foreach (var isle in d.Isles) { int column = d.Category.StartsWith("DLC") ? 0 : Math.Min(idx, 2) % 2; if (idx == 3) column = 0; float ix = x + column * (col + 12); float iy = cy[column]; Isle(g, isle, ix, iy, col); cy[column] += 26 + isle["levels"].AsArray().Count * 30 + 12; idx++; } float totalY = d.Category.StartsWith("DLC") ? y : cy[1]; float tx = x + col + 12; Total(g, tx, totalY, col); Distribution(g, x + board + 12, y, 226); contentHeight = Math.Max(contentHeight, Math.Max(cy.Max()-12,totalY+30+(d.Isles.Count()+(d.Route["residual"]!=null?2:1))*32)); }
     double? Comparison(string name) { if (!averageComparison) return Stat(name).BestClearSeconds; var times = activity.Where(a => !a.IsDeath && a.Cleared && a.BossName == name).OrderByDescending(a => a.Id).Take(comparisonCount).ToArray(); return times.Length == comparisonCount ? times.Average(a => a.TimeSeconds) : null; }
-    void Isle(Graphics g, JsonObject isle, float x, float y, float w) { Box(g, new RectangleF(x, y, w, 26 + isle["levels"].AsArray().Count * 30)); IsleTone(g, Design.S(isle, "name"), new RectangleF(x, y, w, 26), Design.C(Design.S(isle, "color"))); TextAt(g, d.Name(Design.S(isle, "name")), x, y + 3, w, 15, Design.C(Design.S(isle, "textcolor", "#000000")), true); y += 26; foreach (var boss in isle["levels"].AsArray().Select(n => n.AsObject())) { string name = Design.S(boss, "name"); Fill(g, Design.C(Design.S(boss, "background")), new RectangleF(x, y, w - 120, 30)); ImageAt(g, d.Portrait(name), new RectangleF(x + 4, y + 4, 22, 22)); TextAt(g, d.Name(name), x + 34, y + 1, w - 158, 16, Design.C(Design.S(boss, "color"))); double? time = Comparison(name); int rank = time.HasValue ? d.Rank(boss, time.Value) : 18; Fill(g, time.HasValue ? d.RankBg(rank) : d.Deep, new RectangleF(x + w - 120, y, 120, 30)); TextAt(g, time.HasValue ? Design.Time(time.Value) : "—", x + w - 116, y + 1, 78, 16, time.HasValue ? d.RankInk(rank) : d.Muted); TextAt(g, time.HasValue ? d.Ranks[rank] : "—", x + w - 39, y + 1, 37, 14, time.HasValue ? d.RankInk(rank) : d.Muted); Hit(new RectangleF(x, y, w, 30), () => OpenBoss(name)); y += 30; } }
+    void Isle(Graphics g, JsonObject isle, float x, float y, float w)
+    {
+        var bosses = isle["levels"].AsArray();
+        Box(g, new RectangleF(x, y, w, 26 + bosses.Count * 30));
+        IsleTone(g, Design.S(isle, "name"), new RectangleF(x, y, w, 26), Design.C(Design.S(isle, "color")));
+        TextAt(g, d.Name(Design.S(isle, "name")), x, y + 3, w, 15, Design.C(Design.S(isle, "textcolor", "#000000")), true);
+        y += 26;
+        foreach (var entry in bosses)
+        {
+            var boss = entry.AsObject();
+            string name = Design.S(boss, "name");
+            var row = new RectangleF(x, y, w, 30);
+            Hit(row, () => OpenBoss(name));
+            bool hovered = hits[^1].Box == hotBox && hits[^1].Box.Contains(mouse);
+            var nameColor = Design.C(Design.S(boss, "background"));
+            var ink = Design.C(Design.S(boss, "color"));
+            Fill(g, hovered ? Blend(ink, nameColor, .2f) : nameColor, new RectangleF(x, y, w - 120, 30));
+            if (hovered) Fill(g, ink, new RectangleF(x, y + 2, 3, 26));
+            float size = hovered ? 28 : 22;
+            ImageAt(g, d.Portrait(name), new RectangleF(x + 17 - size / 2, y + 15 - size / 2, size, size));
+            TextAt(g, d.Name(name), x + 34, y + 1, w - 158, 16, ink);
+            double? time = Comparison(name); int rank = time.HasValue ? d.Rank(boss, time.Value) : 18; Fill(g, time.HasValue ? d.RankBg(rank) : d.Deep, new RectangleF(x + w - 120, y, 120, 30)); TextAt(g, time.HasValue ? Design.Time(time.Value) : "—", x + w - 116, y + 1, 78, 16, time.HasValue ? d.RankInk(rank) : d.Muted); TextAt(g, time.HasValue ? d.Ranks[rank] : "—", x + w - 39, y + 1, 37, 14, time.HasValue ? d.RankInk(rank) : d.Muted);
+            y += 30;
+        }
+    }
     void Total(Graphics g, float x, float y, float w)
     {
         var rows = new List<(string Label, Color Bg, Color Ink, double? Value, double[] Thresholds)>();
@@ -186,8 +232,8 @@ internal sealed partial class NativeForm : Form
         TextAt(g,d.T("autolog.title"),x,y,w,28,d.Heading);float titleWidth=g.MeasureString(d.T("autolog.title"),FontAt(28),PointF.Empty,StringFormat.GenericTypographic).Width;TextAt(g,"| "+d.T("autolog.playtime")+": "+Design.Duration(db.GetTotalPlaytimeSeconds()),x+titleWidth+5,y+10,w-titleWidth-5,15,d.Ink); y += 59; if (view != "bosses" || bossName != null) { Button(g, d.T("autolog.back"), new RectangleF(x, y, 130, 36), ()=>Navigate("log")); y += 48; }
         if (view is "overall" or "comparison") {
             float tabsX=x+140,tabsY=y-48;
-            Button(g,d.T("autolog.progress"),new RectangleF(tabsX,tabsY,95,36),()=>SelectOverallView("overall"),view=="overall"?d.Selection:d.Deep);
-            Button(g,d.T("autolog.comparison-title"),new RectangleF(tabsX+100,tabsY,180,36),()=>SelectOverallView("comparison"),view=="comparison"?d.Selection:d.Deep);
+            Button(g,d.T("autolog.progress"),new RectangleF(tabsX,tabsY,95,36),view=="overall"?null:()=>SelectOverallView("overall"),view=="overall"?d.Selection:d.Deep);
+            Button(g,d.T("autolog.comparison-title"),new RectangleF(tabsX+100,tabsY,180,36),view=="comparison"?null:()=>SelectOverallView("comparison"),view=="comparison"?d.Selection:d.Deep);
         }
         if (view == "comparison") { ComparisonGraph(g, x, y, w); return; }
         if (view == "overall") { Overall(g, x, y, w); return; }
@@ -213,6 +259,7 @@ internal sealed partial class NativeForm : Form
             Fill(g,b==null?Design.C("#756080"):Design.C(Design.S(b,"background")),r);
             if(b!=null)ImageAt(g,d.Portrait(Design.S(b,"name")),new RectangleF(r.X+8,r.Y+Math.Max(0,(r.Height-28)/2),26,Math.Min(30,r.Height)));
             else ImageAt(g,"assets/icons/overall-progress.png",new RectangleF(r.X+7,r.Y+2,28,r.Height-4));
+            if (b == null ? view == "overall" : bossName == Design.S(b,"name")) continue;
             Hit(r,()=>{if(b!=null){OpenBoss(Design.S(b,"name"));return;}chartZoom=1;chartOffset=0;SelectOverallView("overall");},b==null?d.T("autolog.overall-title"):d.Name(Design.S(b,"name")),true,true);
         }
     }

@@ -5,6 +5,9 @@ internal sealed partial class NativeForm
     readonly Dictionary<RectangleF, (double From, double To, double Started)> buttonTweens = new();
     readonly System.Windows.Forms.Timer iconTimer = new() { Interval = 16 };
     RectangleF hoveredButton;
+    readonly Dictionary<RectangleF, Action<Graphics, RectangleF>> buttonArt = new();
+
+    void RegisterButtonArt(Action<Graphics, RectangleF> draw) => buttonArt[hits[^1].Box] = draw;
 
     void InitIconMotion()
     {
@@ -20,7 +23,7 @@ internal sealed partial class NativeForm
     {
         var now = Clock;
         var next = hits.LastOrDefault(hit => hit.Box.Contains(mouse)).Box;
-        if (weaponMenuBounds.Contains(mouse.X / zoom, mouse.Y / zoom)) next = RectangleF.Empty;
+        if (!buttonArt.ContainsKey(next)) next = RectangleF.Empty;
         if (next != hoveredButton)
         {
             Retarget(hoveredButton, 0);
@@ -32,7 +35,7 @@ internal sealed partial class NativeForm
         foreach (var box in buttonTweens.Keys.ToArray())
         {
             var tween = buttonTweens[box];
-            if (!hits.Any(h => h.Box == box) || (tween.To == 0 && now - tween.Started >= .12))
+            if (!buttonArt.TryGetValue(box, out var draw) || (tween.To == 0 && now - tween.Started >= .12))
             {
                 buttonTweens.Remove(box);
                 continue;
@@ -40,15 +43,9 @@ internal sealed partial class NativeForm
             moving |= now - tween.Started < .12;
             float grow = .06f * (float)HoverValue(tween, now);
             var area = new RectangleF(box.X / zoom, box.Y / zoom, box.Width / zoom, box.Height / zoom);
-            area.Inflate(area.Width * grow, area.Height * grow);
-            var source = box;
-            Bitmap frame = presentFrame;
-            if (UseDirectGraph && box == directWatcherHit.Box && directWatcher != null)
-            {
-                frame = directWatcher;
-                source.Offset(-directWatcherBounds.X, -directWatcherBounds.Y);
-            }
-            g.DrawImage(frame, area, source, GraphicsUnit.Pixel);
+            area.Inflate(MathF.Round(Math.Min(3, box.Width * grow)) / zoom,
+                MathF.Round(Math.Min(3, box.Height * grow)) / zoom);
+            draw(g, area);
             MarkDirectOverlay(area);
         }
         iconTimer.Enabled = moving;
