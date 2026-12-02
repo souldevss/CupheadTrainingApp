@@ -1,0 +1,21 @@
+using System.Diagnostics;
+using System.Text.Json.Nodes;
+namespace CupheadTrainingApp.Native;
+internal sealed partial class NativeForm {
+ void Table(Graphics g,float x,float y,float w){
+  const float isleWidth=115,bossWidth=260,labelWidth=375,cell=80,rowHeight=32;float fullWidth=labelWidth+19*cell;
+  horizontal.LargeChange=Math.Max(1,(int)(w*zoom));horizontal.Maximum=Math.Max(horizontal.LargeChange-1,(int)(fullWidth*zoom)-1);horizontal.Value=Math.Min(horizontal.Value,HorizontalMaximum);
+  void Cell(float xx,float yy,float width,float height,Color bg,string text,Color ink,int font=16){Fill(g,bg,new RectangleF(xx,yy,width,height));using var pen=new Pen(Blend(ink,bg,.22f),1);g.DrawRectangle(pen,xx,yy,width,height);TextAt(g,text,xx+4,yy+3,width-8,font,ink,true);}
+  void RankCells(float yy,double[] values,string url=null){var clip=g.Save();g.SetClip(new RectangleF(x+labelWidth,yy,w-labelWidth,rowHeight+1));for(int r=0;r<19;r++){float xx=x+labelWidth+r*cell-horizontal.Value/zoom;Cell(xx,yy,cell,rowHeight,d.RankBg(r),Design.Time(values[r]),d.RankInk(r));if(r==0&&url?.StartsWith("https://")==true){var visible=RectangleF.Intersect(new RectangleF(xx,yy,cell,rowHeight),new RectangleF(x+labelWidth,yy,w-labelWidth,rowHeight));if(!visible.IsEmpty)Hit(visible,()=>Process.Start(new ProcessStartInfo(url){UseShellExecute=true}));}}g.Restore(clip);Fill(g,d.Light?Design.C("#88719e"):Design.C("#745180"),new RectangleF(x+labelWidth-7,yy,7,rowHeight));}
+  void HeaderRow(float yy,bool total){Cell(x,yy,total?labelWidth:isleWidth,rowHeight,d.Accent,d.T(total?"header.total":"header.islands"),d.Ink);if(!total)Cell(x+isleWidth,yy,bossWidth,rowHeight,d.Accent,d.T("header.levels"),d.Ink);var clip=g.Save();g.SetClip(new RectangleF(x+labelWidth,yy,w-labelWidth,rowHeight));for(int r=0;r<19;r++){float xx=x+labelWidth+r*cell-horizontal.Value/zoom;Cell(xx,yy,cell,rowHeight,d.RankBg(r),d.Ranks[r],d.RankInk(r));}g.Restore(clip);}
+  HeaderRow(y,false);y+=rowHeight;
+  foreach(var isle in d.Isles){var bosses=isle["levels"].AsArray().Select(n=>n.AsObject()).ToArray();float blockH=bosses.Length*rowHeight;var r=new RectangleF(x,y,isleWidth,blockH);IsleTone(g,Design.S(isle,"name"),r,Design.C(Design.S(isle,"color")));using(var ink=new SolidBrush(Design.C(Design.S(isle,"textcolor","#20124d")) ))using(var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})g.DrawString(d.Name(Design.S(isle,"name")),FontAt(16),ink,new RectangleF(x+6,y,isleWidth-12,blockH),format);
+   Line(g,d.Border,x,y,x+w,y,3);
+   foreach(var boss in bosses){string name=Design.S(boss,"name");Color bg=Design.C(Design.S(boss,"background")),ink=Design.C(Design.S(boss,"color"));Fill(g,bg,new RectangleF(x+isleWidth,y,bossWidth,rowHeight));ImageAt(g,d.Portrait(name),new RectangleF(x+isleWidth+5,y+2,28,28));TextAt(g,d.Name(name),x+isleWidth+39,y+3,bossWidth-45,16,ink);RankCells(y,d.Times(boss),Design.S(boss,"wrUrl"));y+=rowHeight;}
+  }
+  y+=14;HeaderRow(y,true);y+=rowHeight;var sum=new double[19];
+  foreach(var isle in d.Isles){var values=Enumerable.Range(0,19).Select(r=>isle["levels"].AsArray().Sum(b=>d.Times(b.AsObject())[r])).ToArray();for(int r=0;r<19;r++)sum[r]+=values[r];IsleTone(g,Design.S(isle,"name"),new RectangleF(x,y,labelWidth,rowHeight),Design.C(Design.S(isle,"color")));TextAt(g,d.Name(Design.S(isle,"name")),x+6,y+3,labelWidth-12,16,Design.C("#20124d"));RankCells(y,values);y+=rowHeight;}
+  if(d.Route["residual"]?["times"] is JsonArray residual){Cell(x,y,labelWidth,rowHeight,Color.Gray,"Residual",Design.C("#20124d"));RankCells(y,residual.Select(n=>n.GetValue<double>()).ToArray());y+=rowHeight;}
+  Cell(x,y,labelWidth,rowHeight,Design.C("#1d595e"),"Sob",Design.C("#faeb69"));RankCells(y,sum);y+=rowHeight;contentHeight=y+10;
+ }
+}

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings><Nullable>disable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems><StartupObject>CupheadTrainingApp.Program</StartupObject>
+    <AssemblyName>CupheadTrainingApp.WebView</AssemblyName><Version>1.5.0</Version><ApplicationIcon>../App.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../Program.cs;../MainForm*.cs;../Services/*.cs;../Training/*.cs;../Engine/**/*.cs" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2792.45" />
+    <EmbeddedResource Include="../scripts/ApplyUpdate.ps1" LogicalName="ApplyUpdate.ps1" />
+    <Content Include="../Web/**/*" Exclude="../Web/README.md" Link="Web/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

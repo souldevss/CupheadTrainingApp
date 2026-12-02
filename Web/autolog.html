@@ -5,16 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Cuphead Training App — Attempt Log</title>
 <link rel="icon" type="image/png" href="assets/icons/app-logo-small.png">
-    <link rel="stylesheet" href="style.css?v=1.4.0">
-    <link rel="stylesheet" href="css/autolog.css?v=1.4.0">
-    <link rel="stylesheet" href="css/boss-cards.css?v=1.4.0">
-    <link rel="stylesheet" href="css/host-bridge.css?v=1.4.0">
-<link rel="stylesheet" href="css/app-ui.css?v=1.4.0">
-<script src="js/appearance.js?v=1.4.0"></script>
+    <link rel="stylesheet" href="style.css?v=1.5.0">
+    <link rel="stylesheet" href="css/autolog.css?v=1.5.0">
+    <link rel="stylesheet" href="css/boss-cards.css?v=1.5.0">
+    <link rel="stylesheet" href="css/host-bridge.css?v=1.5.0">
+<link rel="stylesheet" href="css/app-ui.css?v=1.5.0">
+<script src="js/appearance.js?v=1.5.0"></script>
 </head>
 <body class="compact-mode" data-page="attempt-log">
 
-<script src="js/page-header.js?v=1.4.0"></script>
+<script src="js/page-header.js?v=1.5.0"></script>
 
 
 <main class="attempt-log-page">
@@ -35,9 +35,18 @@
     </section>
     <section id="autolog-detail-view" class="boss-detail-view" hidden></section>
     <section id="overall-progress" class="history-card" hidden>
-        <h2 data-i18n="autolog.overall-title">Overall progress</h2>
+        <div class="overall-view-heading"><h2 data-i18n="autolog.overall-title">Overall progress</h2>
+        <div class="detail-tabs" role="group" data-i18n-aria-label="autolog.overall-title">
+            <button type="button" class="is-active" data-overall-view="progress" aria-controls="overall-trend" aria-pressed="true" data-i18n="autolog.progress">Progress</button>
+            <button type="button" data-overall-view="comparison" aria-controls="boss-comparison" aria-pressed="false" data-i18n="autolog.comparison-title">Boss comparison</button>
+        </div></div>
+        <div id="overall-trend">
         <div id="overall-progress-chart"></div>
         <p class="section-note" data-i18n="autolog.overall-method">Each line starts at 0%. Changes are measured from that starting point on the scale of the boss’s average clear time.</p>
+        </div>
+        <div id="boss-comparison" hidden>
+        <div id="boss-comparison-chart"></div>
+        </div>
     </section>
     </div>
     <nav id="boss-log-sidebar" class="boss-detail-sidebar" data-i18n-aria-label="autolog.boss-list"></nav>
@@ -53,20 +62,20 @@
     </div>
 </dialog>
 
-<script src="js/sound-effects.js?v=1.4.0"></script>
-<script src="data.js?v=1.4.0"></script>
-<script src="js/state.js?v=1.4.0"></script>
-<script src="js/time.js?v=1.4.0"></script>
-<script src="js/ranks.js?v=1.4.0"></script>
-<script src="js/data-access.js?v=1.4.0"></script>
-<script src="js/category.js?v=1.4.0"></script>
-<script src="js/language.js?v=1.4.0"></script>
-<script src="js/host-bridge.js?v=1.4.0"></script>
-<script src="js/wr-times.js?v=1.4.0"></script>
-<script src="js/overall-progress.js?v=1.4.0"></script>
-<script src="js/boss-chart.js?v=1.4.0"></script>
-<script src="js/boss-card-data.js?v=1.4.0"></script>
-<script src="js/boss-cards.js?v=1.4.0"></script>
-<script src="js/autolog.js?v=1.4.0"></script>
+<script src="js/sound-effects.js?v=1.5.0"></script>
+<script src="data.js?v=1.5.0"></script>
+<script src="js/state.js?v=1.5.0"></script>
+<script src="js/time.js?v=1.5.0"></script>
+<script src="js/ranks.js?v=1.5.0"></script>
+<script src="js/data-access.js?v=1.5.0"></script>
+<script src="js/category.js?v=1.5.0"></script>
+<script src="js/language.js?v=1.5.0"></script>
+<script src="js/host-bridge.js?v=1.5.0"></script>
+<script src="js/wr-times.js?v=1.5.0"></script>
+<script src="js/overall-progress.js?v=1.5.0"></script>
+<script src="js/boss-chart.js?v=1.5.0"></script>
+<script src="js/boss-card-data.js?v=1.5.0"></script>
+<script src="js/boss-cards.js?v=1.5.0"></script>
+<script src="js/autolog.js?v=1.5.0"></script>
 </body>
 </html>

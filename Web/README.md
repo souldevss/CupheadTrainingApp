@@ -1,6 +1,6 @@
 # Web UI source
 
-`Web` is the desktop app's WebView UI. HTML files hold page markup; scripts live in `js/`.
+`Web` preserves the previous WebView UI for benchmarks and the opt-in `LegacyWebView` project. Starting with v1.5.0, the standard desktop app uses `NativeUI`; it still reuses assets from this directory. HTML files hold page markup; scripts live in `js/`.
 
 - `js/page-header.js`: shared language selector and page navigation for all five pages.
 - `style.css`: shared layout, navigation, Training and Time Table.
@@ -28,6 +28,8 @@ Light mode follows the supplied Cuphead layout reference: pale blue surfaces, pu
 Boss names sit in translucent boss-colored boxes over the paper artwork, with neutral lettering, taller frames, and larger text. The original paper artwork is a nine-slice border and fill, reserving space for its printed footer. Boss statistics sit beside the chart. Overall Progress legend buttons pin a boss and focus its improvement and death-rate trends.
 
 The boss statistics sidebar groups averages into one compact table: latest 10, 20, 50, 100, and 200 clears, plus all clears. Each time uses its rank colors; incomplete windows are hidden. Best clear and total playtime use separate gold and blue accents.
+
+Overall Progress's Boss comparison button shows paired playtime and clear-count bars in one graph for every boss in the selected category. Solid bars use the left time axis; outlined bars use the right clears axis. Hover shows both values, and clicking a boss opens its log. Playtime uses numeric total seconds from the statistics payload, including all time tracked for that boss.
 
 Clear all records is beside Recent attempts. It requires confirmation, a typed word, and a final acknowledgement; the final dialog also offers a backup export before deletion.
 

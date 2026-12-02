@@ -174,3 +174,25 @@ body.compact-mode .attempt-card-grid .recent-attempt-card{grid-template-columns:
 body.compact-mode .attempt-card-grid.is-boss-attempt-grid .recent-attempt-card{grid-template-rows:auto auto}
 .attempt-card-grid.is-boss-attempt-grid :is(.attempt-result,.attempt-time){grid-row:1}
 .attempt-card-grid.is-boss-attempt-grid :is(.attempt-when,.delete-run-button){grid-row:2}
+
+#overall-progress{--death-line:#e05454}
+html[data-mode=light] #overall-progress{--death-line:#bc3333}
+.overall-chart .death-rate-line{stroke:var(--death-line);stroke-width:2.2}
+#boss-comparison[hidden]{display:none}
+.overall-view-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.overall-view-heading h2{margin:0}
+#overall-trend[hidden]{display:none}
+.comparison-chart-wrap{overflow-x:auto}
+.boss-comparison-chart{display:block;width:100%;min-width:680px;height:auto}
+.boss-comparison-chart text{fill:var(--text-muted);font:12px var(--ui-font);dominant-baseline:middle}
+.boss-comparison-chart line{stroke:var(--panel-border);stroke-width:.6;opacity:.45}
+.boss-comparison-chart .comparison-axis-title{fill:var(--heading);font-size:13px}
+.comparison-boss-bars{cursor:pointer;outline:none}
+.comparison-playtime-bar{fill:var(--comparison-color)}
+.comparison-clears-bar{fill:color-mix(in srgb,var(--comparison-color) 18%,var(--panel-bg));stroke:var(--comparison-color);stroke-width:1.5}
+.comparison-boss-bars:is(:hover,:focus-visible) :is(.comparison-playtime-bar,.comparison-clears-bar){stroke:var(--text);stroke-width:2}
+.comparison-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:20px;margin-bottom:12px;font-size:13px;color:var(--text)}
+.comparison-legend span{display:flex;align-items:center;gap:6px}
+.comparison-legend i{display:inline-block;width:12px;height:14px;border:1.5px solid var(--heading)}
+.comparison-playtime-key{background:var(--heading)}
+.comparison-clears-key{background:var(--panel-bg)}

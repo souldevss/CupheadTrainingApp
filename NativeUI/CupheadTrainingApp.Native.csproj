@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TieredCompilation>false</TieredCompilation><AssemblyName>CupheadTrainingApp.NativeTest</AssemblyName><Version>1.5.0</Version>
+    <ApplicationIcon>../App.ico</ApplicationIcon><EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Direct2DPreview)' == 'true'">
+    <DefineConstants>$(DefineConstants);DIRECT2D_PREVIEW</DefineConstants><AssemblyName>CupheadTrainingApp.Direct2DTest</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs"/><Compile Include="../Services/*.cs"/><Compile Include="../Training/*.cs"/><Compile Include="../Engine/**/*.cs"/>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10"/>
+    <Content Include="design.json" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="graph-parity-cases.json" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="boss-log.png" Link="Web/assets/icons/boss-log.png" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="isle-one.png" Link="Web/assets/Isles/isle-one.png" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="../Web/assets/**/*" Link="Web/assets/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="../Web/isle/**/*" Link="Web/isle/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+</Project>

@@ -105,7 +105,8 @@ namespace CupheadTrainingApp.Services
                     string app = Path.Combine(payload, Executable);
                     if (!File.Exists(app) ||
                         FileVersionInfo.GetVersionInfo(app).ProductVersion?.Split('+')[0] != update.Latest.Version.ToString() ||
-                        !File.Exists(Path.Combine(payload, "Web", "app-shell.html")) ||
+                        !(File.Exists(Path.Combine(payload, "design.json")) ||
+                          File.Exists(Path.Combine(payload, "Web", "app-shell.html"))) ||
                         !File.Exists(Path.Combine(payload, "e_sqlite3.dll")))
                         throw new InvalidDataException("The update package is incomplete or has the wrong version.");
                 }, cancellation);

@@ -3,7 +3,7 @@ activeSubOption = getInitialSubOption();
 saveCategorySelection();
 let autologRows = [], selectedLogCategory = getSelectedCategoryKey();
 ["1-1", "legacy", "DLC:lobber", "DLC:charge"].includes(selectedLogCategory) || (selectedLogCategory = "1-1");
-let selectedBossName = null, logView = "bosses", selectedDetailTab = "progress", selectedAverageWindow = 10, lastBossDetailSignature = null;
+let selectedBossName = null, logView = "bosses", selectedOverallView = "progress", selectedDetailTab = "progress", selectedAverageWindow = 10, lastBossDetailSignature = null;
 const chartZoomLevels = new Map(), timeTrendCache = new WeakMap();
 const ATTEMPT_PAGE_SIZE = 20;
 let selectedBossAttemptLimit = ATTEMPT_PAGE_SIZE;
@@ -21,6 +21,7 @@ window.stopAutologWork = function() {
   lastSummaryMarkup = lastSidebarMarkup = null;
   document.getElementById("boss-log-sidebar").replaceChildren();
   document.getElementById("overall-progress-chart").replaceChildren();
+  document.getElementById("boss-comparison-chart").replaceChildren();
   overallProgressBosses = undefined;
   window.stopAutologWork(), document.getElementById("autolog-detail-view").replaceChildren(), document.getElementById("autolog-summary").replaceChildren(), document.getElementById("autolog-recent").replaceChildren(), autologRows = [], autologRecentRows = [], lastBossDetailSignature = null;
 };
@@ -125,6 +126,38 @@ function renderBossAttemptsPanel(panel, outcomes) {
   });
   button.setAttribute("data-load-boss-attempts", "");
 }
+function renderBossComparison() {
+  const holder = document.getElementById("boss-comparison-chart"), stats = new Map(autologRows.map(row=>[row.level,row]));
+  const entries = Array.from(bossArt.values(), art=>{
+    const row = stats.get(art.name);
+    return {art:{...art,icon:BOSS_CARD_ASSETS[art.name]?.src || art.icon},seconds:Math.max(0,Number(row?.totalPlaytimeSeconds)||0),clears:Math.max(0,Number(row?.clears)||0),playtime:row?.totalPlaytime || "0s"};
+  });
+  const number = new Intl.NumberFormat(getActiveLanguage()), left=60,right=940,top=28,bottom=252,step=(right-left)/Math.max(1,entries.length),barWidth=Math.min(14,step*.3);
+  const limit = max=>{const scale=10**Math.floor(Math.log10(max||1));return Math.ceil((max||1)/scale/4)*scale*4;};
+  const peakSeconds=Math.max(0,...entries.map(row=>row.seconds)),timeStep=[1,5,10,15,30,60,120,300,600,900,1800,3600,7200,14400,28800].find(step=>step>=peakSeconds/4)||Math.ceil(peakSeconds/4/3600)*3600;
+  const maxSeconds=4*timeStep,maxClears=limit(Math.max(0,...entries.map(row=>row.clears)));
+  const duration=seconds=>seconds>=3600 ? number.format(seconds/3600)+"h" : seconds>=60 ? number.format(seconds/60)+"m" : number.format(seconds)+"s";
+  const ticks=Array.from({length:5},(_,i)=>{const ratio=i/4,y=bottom-ratio*(bottom-top);return '<line x1="'+left+'" x2="'+right+'" y1="'+y+'" y2="'+y+'"/><text x="'+(left-8)+'" y="'+y+'" text-anchor="end">'+duration(maxSeconds*ratio)+'</text><text x="'+(right+8)+'" y="'+y+'">'+number.format(maxClears*ratio)+'</text>';}).join("");
+  const groups=entries.map(({art,seconds,clears,playtime},i)=>{
+    const x=left+(i+.5)*step,timeHeight=seconds/maxSeconds*(bottom-top),clearHeight=clears/maxClears*(bottom-top),name=safeText(cupheadDisplayName(art.name));
+    return '<g class="comparison-boss-bars" data-comparison-index="'+i+'" role="button" tabindex="0" aria-label="'+name+': '+safeText(playtime)+', '+number.format(clears)+' '+safeText(t("autolog.clears-label"))+'" style="--comparison-color:'+safeText(art.background||"#8d78b4")+'"><title>'+name+': '+safeText(playtime)+' · '+number.format(clears)+' '+safeText(t("autolog.clears-label"))+'</title><rect class="comparison-playtime-bar" data-metric="playtime" data-value="'+seconds+'" x="'+(x-barWidth-2)+'" y="'+(bottom-timeHeight)+'" width="'+barWidth+'" height="'+timeHeight+'"/><rect class="comparison-clears-bar" data-metric="clears" data-value="'+clears+'" x="'+(x+2)+'" y="'+(bottom-clearHeight)+'" width="'+barWidth+'" height="'+clearHeight+'"/>'+(art.icon?'<image href="'+safeText(art.icon)+'" x="'+(x-13)+'" y="'+(bottom+9)+'" width="26" height="26"/>':'')+'<rect class="comparison-hit" x="'+(x-step/2)+'" y="'+top+'" width="'+step+'" height="'+(bottom-top+38)+'" fill="transparent"/></g>';
+  }).join("");
+  const markup='<div class="comparison-legend"><span><i class="comparison-playtime-key"></i>'+t("autolog.total-playtime")+'</span><span><i class="comparison-clears-key"></i>'+t("autolog.clears-label")+'</span></div><div class="history-svg-wrap comparison-chart-wrap"><svg class="boss-comparison-chart" viewBox="0 0 1000 296" role="group" aria-label="'+safeText(t("autolog.comparison-title"))+'"><text class="comparison-axis-title" x="'+left+'" y="12">'+t("autolog.total-playtime")+'</text><text class="comparison-axis-title" x="'+right+'" y="12" text-anchor="end">'+t("autolog.clears-label")+'</text>'+ticks+groups+'</svg><div class="chart-hover-tooltip" hidden></div></div>';
+  if(holder.comparisonMarkup===markup&&holder.hasChildNodes())return;
+  holder.innerHTML=markup;holder.comparisonMarkup=markup;
+  const wrap=holder.querySelector('.history-svg-wrap'),tooltip=holder.querySelector('.chart-hover-tooltip');
+  holder.querySelectorAll('[data-comparison-index]').forEach(group=>{
+    const entry=entries[Number(group.dataset.comparisonIndex)];
+    const show=event=>{
+      tooltip.textContent=cupheadDisplayName(entry.art.name)+' · '+t("autolog.playtime")+': '+entry.playtime+' · '+t("autolog.clears-label")+': '+number.format(entry.clears);tooltip.hidden=false;
+      const bounds=wrap.getBoundingClientRect(),target=group.getBoundingClientRect(),x=event.clientX??target.x+target.width/2,y=event.clientY??target.y;
+      tooltip.style.left=Math.max(0,Math.min(bounds.width-tooltip.offsetWidth,x-bounds.left+12))+'px';tooltip.style.top=Math.max(0,y-bounds.top-tooltip.offsetHeight-12)+'px';
+    };
+    group.addEventListener('pointermove',show);group.addEventListener('focus',show);
+    group.addEventListener('pointerleave',()=>tooltip.hidden=true);group.addEventListener('blur',()=>tooltip.hidden=true);
+    group.addEventListener('click',()=>showBossDetail(entry.art.name));group.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();showBossDetail(entry.art.name);}});
+  });
+}
 function renderBossSidebar() {
   const sidebar = document.getElementById("boss-log-sidebar");
   const markup = `<button id="show-overall-progress" type="button" aria-label="${t("autolog.overall-title")}" aria-controls="overall-progress" aria-pressed="${logView === "overall"}" style="--boss-sidebar-bg:#756080;--boss-sidebar-text:#fff" ${logView === "overall" ? 'aria-current="true"' : ""}><img src="assets/icons/overall-progress.png" alt=""><span>${t("autolog.overall-title")}</span></button>` + autologRows.map(row => {
@@ -158,14 +191,18 @@ function renderAttempts(attempts, includeBoss = !0) {
 }
 let autologRecentRows = [], overallProgressBosses;
 window.receiveOverallProgress = function(bosses, categoryKey) {
-  categoryKey === selectedLogCategory && (overallProgressBosses = bosses, logView === "overall" && renderOverallProgress(bosses));
+  categoryKey === selectedLogCategory && (overallProgressBosses = bosses, logView === "overall" && selectedOverallView === "progress" && renderOverallProgress(bosses));
 }, window.renderAutologStats = function(rows, recent, categoryKey, totalPlaytime, hasMore) {
   if (typeof totalPlaytime == "string" && (document.getElementById("autolog-total-playtime").textContent = totalPlaytime), categoryKey && categoryKey !== selectedLogCategory) return;
   if (typeof hasMore === "boolean") { recentRequestId++; recentHasMore = hasMore; recentLoading = false; }
-  document.getElementById("back-all-bosses").hidden = !selectedBossName && logView !== "overall";
+  document.getElementById("back-all-bosses").hidden = !selectedBossName && logView === "bosses";
   const summary = document.getElementById("autolog-summary"), recentEl = document.getElementById("autolog-recent");
   if (!(!summary || !recentEl)) {
     autologRows = rows; autologRecentRows = recent; renderBossSidebar();
+    if (logView === "overall" && selectedOverallView === "comparison") {
+      renderBossComparison();
+      return;
+    }
     if (logView === "overall") {
       categoryKey ? window.cupheadHost?.postToHost({ cmd: "getOverallProgress" }) : renderOverallProgress(overallProgressBosses);
       return;
@@ -227,9 +264,24 @@ function selectLogView(view) {
   detail.hidden = true; detail.replaceChildren();
   document.getElementById("autolog-list-view").hidden = view !== "bosses";
   document.getElementById("overall-progress").hidden = view !== "overall";
+  updateOverallView();
   window.renderAutologStats(autologRows, autologRecentRows);
-  if (view === "overall") window.cupheadHost?.postToHost({ cmd: "getOverallProgress" });
+  if (view === "overall" && selectedOverallView === "progress") window.cupheadHost?.postToHost({ cmd: "getOverallProgress" });
 }
+function updateOverallView() {
+  document.getElementById("overall-trend").hidden = selectedOverallView !== "progress";
+  document.getElementById("boss-comparison").hidden = selectedOverallView !== "comparison";
+  document.querySelectorAll("[data-overall-view]").forEach(button=>{
+    const active=button.dataset.overallView===selectedOverallView;
+    button.classList.toggle("is-active",active);button.setAttribute("aria-pressed",String(active));
+  });
+}
+document.querySelectorAll("[data-overall-view]").forEach(button=>button.addEventListener("click",()=>{
+  if(selectedOverallView===button.dataset.overallView)return;
+  window.stopAutologWork();selectedOverallView=button.dataset.overallView;updateOverallView();
+  window.renderAutologStats(autologRows,autologRecentRows);
+}));
+
 document.getElementById("clear-all-attempts").addEventListener("click", () => {
   if (!confirm(t("autolog.delete-all-confirm"))) return;
   const answer = prompt(tf("autolog.delete-all-verify", { word: t("autolog.delete-all-word") }));

@@ -122,6 +122,7 @@ namespace CupheadTrainingApp.Services
                     best = stats.BestClearSeconds is double b ? AttemptTracker.FormatTime(b) : "—",
                     bestSeconds = stats.BestClearSeconds,
                     totalPlaytime = FormatPlaytime(stats.TotalPlaytimeSeconds),
+                    totalPlaytimeSeconds = stats.TotalPlaytimeSeconds,
                     avg10,
                     avg20,
                     avg50,

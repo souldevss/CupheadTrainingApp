@@ -1,5 +1,6 @@
 const LANG_KEY = "cuphead-training-lang", TRANSLATIONS = {
   en: {
+    "autolog.comparison-title": "Boss comparison",
     "training.comparison": "Compare using",
     "training.pb": "PB",
     "training.average-of": "Average of",
@@ -219,6 +220,7 @@ const LANG_KEY = "cuphead-training-lang", TRANSLATIONS = {
     "result.death": "Death"
   },
   "pt-BR": {
+    "autolog.comparison-title": "Comparação de chefes",
     "autolog.actions": "Ações do registro de tentativas",
     "autolog.final-delete": "Apagar todo o histórico",
     "autolog.backup-first": "Exportar um backup antes",

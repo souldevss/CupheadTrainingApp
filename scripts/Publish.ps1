@@ -1,6 +1,6 @@
 param(
     [ValidatePattern('^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$')]
-    [string]$Version = '1.4.0'
+    [string]$Version = '1.5.0'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,10 +19,14 @@ dotnet publish (Join-Path $projectRoot 'CupheadTrainingApp.csproj') `
     -p:DebugType=None -p:DebugSymbols=false
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
 
-foreach ($required in @('CupheadTrainingApp.exe', 'Web/app-shell.html', 'Web/autolog.html', 'e_sqlite3.dll')) {
+foreach ($required in @('CupheadTrainingApp.exe', 'design.json', 'Web/app-shell.html', 'Web/assets/fonts/cuphead-vogue-bold.ttf', 'e_sqlite3.dll')) {
     if (-not (Test-Path -LiteralPath (Join-Path $publishDirectory $required))) {
         throw "Published package is missing $required"
     }
+}
+
+if (Get-ChildItem -LiteralPath $publishDirectory -Filter '*WebView2*' -File) {
+    throw 'The native package must not contain a WebView2 runtime dependency.'
 }
 
 Copy-Item -LiteralPath (Join-Path $projectRoot 'README.md') -Destination $publishDirectory

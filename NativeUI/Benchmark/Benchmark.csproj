@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>disable</Nullable><AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems><StartupObject>CupheadTrainingApp.Benchmark.Program</StartupObject>
+    <AssemblyName>CupheadRendererBenchmark</AssemblyName><TieredCompilation>false</TieredCompilation>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs"/><Compile Include="../*.cs"/><Compile Include="../../Services/*.cs"/><Compile Include="../../Training/*.cs"/><Compile Include="../../Engine/**/*.cs"/>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10"/><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2792.45"/>
+    <Content Include="../design.json" Link="design.json" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="workload.js" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="../../Web/**/*" Link="Web/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="../boss-log.png" Link="Web/assets/icons/boss-log.png" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="../isle-one.png" Link="Web/assets/Isles/isle-one.png" CopyToOutputDirectory="PreserveNewest"/>
+  </ItemGroup>
+</Project>

@@ -4,13 +4,17 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>disable</Nullable>
-    <ImplicitUsings>disable</ImplicitUsings>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <StartupObject>CupheadTrainingApp.Native.Entry</StartupObject>
+    <DefineConstants>$(DefineConstants);NATIVE_PRODUCTION</DefineConstants>
+    <TieredCompilation>false</TieredCompilation>
     <RootNamespace>CupheadTrainingApp</RootNamespace>
     <AssemblyName>CupheadTrainingApp</AssemblyName>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>App.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en;pt-BR</SatelliteResourceLanguages>
-    <Version>1.4.0</Version>
+    <Version>1.5.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <PropertyGroup Condition="'$(DeveloperBuild)' == 'true'">
@@ -18,17 +22,24 @@
     <AssemblyName>CupheadTrainingApp.Developer</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Remove="artifacts\**\*.cs" />
+    <Compile Include="NativeUI\*.cs" />
+    <Compile Include="Services\*.cs" />
+    <Compile Include="Training\*.cs" />
+    <Compile Include="Engine\**\*.cs" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.10" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2792.45" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="scripts\ApplyUpdate.ps1" LogicalName="ApplyUpdate.ps1" />
-    <EmbeddedResource Include="scripts\DeveloperRanks.js" LogicalName="DeveloperRanks.js"
-                      Condition="'$(DeveloperBuild)' == 'true'" />
-    <Content Include="Web\**\*" Exclude="Web\README.md">
+    <Content Include="NativeUI\design.json;NativeUI\graph-parity-cases.json" Link="%(Filename)%(Extension)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="NativeUI\boss-log.png" Link="Web/assets/icons/boss-log.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="NativeUI\isle-one.png" Link="Web/assets/Isles/isle-one.png" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Web\assets\**\*;Web\isle\**\*">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <!-- v1.4's updater requires this marker when validating its next package. -->
+    <Content Include="LegacyWebView\NativeUpdateMarker.html" Link="Web/app-shell.html" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="ExcludeWpfRuntimeAssets"
           AfterTargets="ResolveRuntimePackAssets"
@@ -41,13 +52,6 @@
           Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(RuntimePackAsset.Filename)', '^(D3DCompiler_47_cor3|PenImc_cor3|PresentationNative_cor3|wpfgfx_cor3)$'))" />
       <RuntimePackAsset Remove="@(_UnusedWpfRuntimeAsset)" />
       <ReferenceCopyLocalPaths Remove="@(_UnusedWpfRuntimeAsset)" />
-    </ItemGroup>
-  </Target>
-  <Target Name="ExcludeWebViewWpfReference"
-          BeforeTargets="ResolveAssemblyReferences"
-          Condition="'$(UseWPF)' != 'true'">
-    <ItemGroup>
-      <Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
     </ItemGroup>
   </Target>
 </Project>
