@@ -101,19 +101,75 @@ internal sealed partial class NativeForm : Form
     {
         var rows = new List<(string Label, Color Bg, Color Ink, double? Value, double[] Thresholds)>();
         foreach (var isle in d.Isles) { var levels = isle["levels"].AsArray().Select(b => b.AsObject()).ToArray(); var values = levels.Select(b => Comparison(Design.S(b, "name"))).ToArray(); rows.Add((Design.S(isle, "name"), Design.C(Design.S(isle, "color")), Design.C("#20124d"), values.All(v => v.HasValue) ? values.Sum(v => v.Value) : null, Enumerable.Range(0, 19).Select(r => levels.Sum(b => d.Times(b)[r])).ToArray())); }
-        var sums = Enumerable.Range(0, 19).Select(r => rows.Sum(row => row.Thresholds[r])).ToArray(); double? sob = rows.All(r => r.Value.HasValue) ? rows.Sum(r => r.Value.Value) : null;
-        var residual = d.Route["residual"]; if (residual != null) { var thresholds = residual["times"].AsArray().Select(n => n.GetValue<double>()).ToArray(); double wr = thresholds[0]; rows.Add(("Residual", Color.Gray, Design.C("#20124d"), wr, thresholds)); }
+        double? sob = rows.All(row => row.Value.HasValue) ? rows.Sum(row => row.Value.Value) : null;
+        if (d.Route["residual"] is JsonObject residual)
+        {
+            var ranks = TrainingRanks().Select(entry => entry.Rank).ToArray();
+            int averageRank = ranks.Length == 0 ? 0 : (int)Math.Round(ranks.Average(), MidpointRounding.AwayFromZero);
+            var thresholds = d.Times(residual);
+            double estimate = thresholds[averageRank];
+            rows.Add(("Residual", Color.Gray, Design.C("#20124d"), estimate, thresholds));
+            sob += estimate;
+        }
+        var sums = Enumerable.Range(0, 19).Select(rank =>
+            Math.Round(rows.Sum(row => row.Thresholds[rank]), 2, MidpointRounding.AwayFromZero)).ToArray();
         rows.Add(("Sob", Design.C("#1d595e"), Design.C("#faeb69"), sob, sums));
         Box(g, new RectangleF(x, y, w, 30 + rows.Count * 32)); Fill(g, d.Accent, new RectangleF(x, y, w, 30)); TextAt(g, d.T("header.total"), x, y + 3, w, 16, d.Heading, true); y += 30;
         foreach (var row in rows) { IsleTone(g, row.Label, new RectangleF(x, y, w * .55f, 32), row.Bg); TextAt(g, d.Name(row.Label), x + 5, y + 4, w * .55f - 10, 14, row.Ink); int rank = row.Value.HasValue ? Array.FindIndex(row.Thresholds, v => row.Value.Value <= v) : 18; rank = rank < 0 ? 18 : rank; Fill(g, row.Value.HasValue ? d.RankBg(rank) : d.Deep, new RectangleF(x + w * .55f, y, w * .45f, 32)); TextAt(g, row.Value.HasValue ? Design.Time(row.Value.Value) : "—", x + w * .55f + 4, y + 4, w * .45f - 34, 14, row.Value.HasValue ? d.RankInk(rank) : d.Muted); TextAt(g, row.Value.HasValue ? d.Ranks[rank] : "—", x + w - 32, y + 4, 29, 12, row.Value.HasValue ? d.RankInk(rank) : d.Muted, true); y += 32; }
     }
+    IEnumerable<(string Name, int Rank)> TrainingRanks()
+    {
+        foreach (var boss in d.Bosses)
+        {
+            string name = Design.S(boss, "name");
+            if (Comparison(name) is double time) yield return (name, d.Rank(boss, time));
+        }
+    }
+
     void Distribution(Graphics g, float x, float y, float w)
     {
-        var groups = d.Bosses.Select(b => (Boss: b, Time: Comparison(Design.S(b, "name")))).Where(a => a.Time.HasValue).GroupBy(a => d.Rank(a.Boss, a.Time.Value)).OrderBy(a => a.Key).ToArray(); int total = groups.Sum(a => a.Count());
-        if (total > 0) { float angle = -90; foreach (var group in groups) { float sweep = 360f * group.Count() / total; using var brush = new SolidBrush(d.RankBg(group.Key)); g.FillPie(brush, x + (w - 136) / 2, y, 136, 136, angle, sweep); angle += sweep; } y += 150; }
-        Box(g, new RectangleF(x, y, w, Math.Max(140, 90 + groups.Length * 24))); Fill(g, d.Accent, new RectangleF(x, y, w, 30)); TextAt(g, d.T("personal.rank-distribution"), x + 8, y + 3, w - 16, 16, d.Heading); TextAt(g, total + " / " + d.Bosses.Count(), x + 8, y + 36, w - 16, 13, d.Muted);
-        for (int i = 0; i < groups.Length; i++) { var group = groups[i]; Fill(g, d.RankBg(group.Key), new RectangleF(x + 10, y + 70 + i * 24, 45, 21)); TextAt(g, d.Ranks[group.Key], x + 10, y + 70 + i * 24, 45, 12, d.RankInk(group.Key), true); TextAt(g, group.Count().ToString(), x + 65, y + 70 + i * 24, w - 75, 12); }
-        if (total == 0) TextAt(g, d.T("personal.no-times"), x + 10, y + 95, w - 20, 14, d.Muted, true); contentHeight = Math.Max(contentHeight, y + 110 + groups.Length * 24);
+        var groups = TrainingRanks().GroupBy(entry => entry.Rank).OrderBy(group => group.Key).ToArray();
+        int total = groups.Sum(group => group.Count());
+        if (total > 0)
+        {
+            float angle = -90;
+            foreach (var group in groups)
+            {
+                float sweep = 360f * group.Count() / total;
+                using var brush = new SolidBrush(d.RankBg(group.Key));
+                g.FillPie(brush, x + (w - 136) / 2, y, 136, 136, angle, sweep);
+                angle += sweep;
+            }
+            y += 150;
+        }
+
+        const int iconSize = 22, iconStep = 24;
+        int iconsPerRow = Math.Max(1, (int)((w - 76) / iconStep));
+        int RowHeight(int count) => ((count + iconsPerRow - 1) / iconsPerRow) * iconStep + 4;
+        float height = Math.Max(140, 70 + groups.Sum(group => RowHeight(group.Count())));
+        Box(g, new RectangleF(x, y, w, height));
+        Fill(g, d.Accent, new RectangleF(x, y, w, 30));
+        TextAt(g, d.T("personal.rank-distribution"), x + 8, y + 3, w - 16, 16, d.Heading);
+        TextAt(g, total + " / " + d.Bosses.Count(), x + 8, y + 36, w - 16, 13, d.Muted);
+        float rowY = y + 64;
+        foreach (var group in groups)
+        {
+            Fill(g, d.RankBg(group.Key), new RectangleF(x + 8, rowY, 38, 21));
+            TextAt(g, d.Ranks[group.Key], x + 8, rowY, 38, 12, d.RankInk(group.Key), true);
+            TextAt(g, group.Count().ToString(), x + 48, rowY, 23, 12, center: true);
+            int index = 0;
+            foreach (var boss in group)
+            {
+                var icon = new RectangleF(x + 71 + index % iconsPerRow * iconStep,
+                    rowY + index / iconsPerRow * iconStep, iconSize, iconSize);
+                ImageAt(g, d.Portrait(boss.Name), icon);
+                Hit(icon, () => { Navigate("log"); bossName = boss.Name; }, d.Name(boss.Name));
+                index++;
+            }
+            rowY += RowHeight(index);
+        }
+        if (total == 0) TextAt(g, d.T("personal.no-times"), x + 10, y + 95, w - 20, 14, d.Muted, true);
+        contentHeight = Math.Max(contentHeight, y + height + 6);
     }
     void Log(Graphics g, float x, float y, float w)
     {
