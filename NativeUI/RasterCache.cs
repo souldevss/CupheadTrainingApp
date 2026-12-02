@@ -32,6 +32,6 @@ internal sealed partial class NativeForm {
   }
   BlitRaster(g,raster,rect.X,rect.Y,true);
   var pointer=new PointF(mouse.X/zoom,mouse.Y/zoom+scroll.Value/zoom);if(rect.Contains(pointer)){using var pen=new Pen(d.Selection,2);g.DrawRectangle(pen,rect.X-1,rect.Y-1,rect.Width+2,rect.Height+2);}
-  Hit(rect,()=>{bossName=name;scroll.Value=0;chartZoom=1;chartOffset=0;chartKey="";Invalidate();});
+  Hit(rect,()=>OpenBoss(name));
  }
 }

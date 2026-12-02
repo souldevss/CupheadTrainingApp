@@ -55,7 +55,7 @@ internal sealed partial class NativeForm
                 hits.RemoveAll(h=>h.Box==watcherButtonBounds);object key=(status,watching,d.Language,d.Light,ClientSize,zoom);
                 if(directWatcher==null||!Equals(key,directWatcherKey)){graphics.ScaleTransform(zoom,zoom);PaintWatcher(graphics,ViewWidth,ViewHeight);graphics.ResetTransform();directWatcherBounds=Rectangle.Intersect(Rectangle.Ceiling(watcherScreenBounds),ClientRectangle);directWatcher?.Dispose();directWatcher=directOverlay.Clone(directWatcherBounds,PixelFormat.Format32bppPArgb);directWatcherKey=key;directWatcherHit=hits.Last();}
                 else{graphics.DrawImageUnscaled(directWatcher,directWatcherBounds.Location);hits.Add(directWatcherHit);}
-                MarkDirectOverlayPixels(directWatcherBounds);graphics.ScaleTransform(zoom,zoom);PaintAnimatedIcons(graphics);PaintHover(graphics);PaintScrollbars(graphics);
+                MarkDirectOverlayPixels(directWatcherBounds);graphics.ScaleTransform(zoom,zoom);PaintOverlays(graphics);
             }
             directRenderer.SetGeometry(directFrameKey,directStrokes);
             var overlayDirty=previousBounds.IsEmpty?directOverlayBounds:directOverlayBounds.IsEmpty?previousBounds:Rectangle.Union(previousBounds,directOverlayBounds);

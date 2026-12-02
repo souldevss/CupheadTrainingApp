@@ -23,16 +23,23 @@ internal sealed partial class NativeForm {
   PresentCompletedGraph();
   if(PaintDirectPresentation()){RecordComparisonPaint();return;}
   var screenState=e.Graphics.Save();e.Graphics.CompositingMode=CompositingMode.SourceCopy;e.Graphics.DrawImageUnscaled(presentFrame,0,0);e.Graphics.Restore(screenState);
-  e.Graphics.ScaleTransform(zoom,zoom);e.Graphics.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;PaintAnimatedIcons(e.Graphics);PaintHover(e.Graphics);PaintScrollbars(e.Graphics); RecordComparisonPaint();
+  e.Graphics.ScaleTransform(zoom,zoom);e.Graphics.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;PaintOverlays(e.Graphics); RecordComparisonPaint();
+ }
+ void PaintOverlays(Graphics g)
+ {
+  PaintAnimatedIcons(g);
+  PaintHover(g);
+  PaintScrollbars(g);
+  PaintWeaponMenu(g);
  }
  partial void RecordComparisonPaint();
  void RenderScene(Graphics g){sceneBuilds++;
   g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.PixelOffsetMode=PixelOffsetMode.HighQuality;g.ScaleTransform(RenderScale*zoom,RenderScale*zoom);
-  float w=ViewWidth,h=ViewHeight;hits.Clear();headerIcons.Clear();graphBox=sliderBox=RectangleF.Empty;graphPanelPaint=null;graphPlotPaint=null;graphSliderPaint=graphDataPaint=null;graphPanelWorld=RectangleF.Empty;contentHeight=0;
+  float w=ViewWidth,h=ViewHeight;hits.Clear();weaponMenuBounds=RectangleF.Empty;graphBox=sliderBox=RectangleF.Empty;graphPanelPaint=null;graphPlotPaint=null;graphSliderPaint=graphDataPaint=null;graphPanelWorld=RectangleF.Empty;contentHeight=0;
   DrawCachedBackground(g,w,h);
   g.TranslateTransform(0,-scroll.Value/zoom);Header(g,w);
   float left=page=="log"?78:Math.Max(12,(w-1180)/2),width=Math.Min(1180,w-left-12),y=page=="log"?132:136;
-  if(page=="training")Training(g,left,y,width);else if(page=="table")Table(g,left,y,width);else if(page=="log")Log(g,left,y,width);else if(page=="backups")Backups(g,left,y,width);else Info(g,left,y,width);
+  if(page=="training")Training(g,left,y,width);else if(page=="table")Table(g,12,y,w-24);else if(page=="log")Log(g,left,y,width);else if(page=="backups")Backups(g,left,y,width);else Info(g,left,y,width);
   // Body padding reserves the watcher, but only real content creates overflow.
   int viewport=Math.Max(1,ClientSize.Height);scroll.LargeChange=viewport;scroll.Maximum=Math.Max(viewport-1,(int)Math.Ceiling(contentHeight*zoom+43)-1);scroll.Value=Math.Min(scroll.Value,VerticalMaximum);
   g.ResetTransform();g.ScaleTransform(RenderScale*zoom,RenderScale*zoom);
@@ -66,7 +73,7 @@ internal sealed partial class NativeForm {
   PaintHoverMarker(g,mouse);
  }
  RectangleF VerticalThumb(){float h=ViewHeight;float length=Math.Max(36,h*ClientSize.Height/Math.Max(ClientSize.Height,scroll.Maximum+1));return new RectangleF(ViewWidth-7,(h-length)*scroll.Value/Math.Max(1,VerticalMaximum),5,length);}
- RectangleF HorizontalThumb(){float width=ViewWidth-24;float length=Math.Max(40,width*ClientSize.Width/Math.Max(ClientSize.Width,horizontal.Maximum+1));return new RectangleF(12+(width-length)*horizontal.Value/Math.Max(1,HorizontalMaximum),ViewHeight-7,length,5);}
+ RectangleF HorizontalThumb(){float width=ViewWidth-24;float length=Math.Max(40,width*horizontal.LargeChange/Math.Max(horizontal.LargeChange,horizontal.Maximum+1));return new RectangleF(12+(width-length)*horizontal.Value/Math.Max(1,HorizontalMaximum),ViewHeight-7,length,5);}
  void PaintScrollbars(Graphics g){if(VerticalMaximum>0){var r=VerticalThumb();Fill(g,Design.C("#667789"),r);MarkDirectOverlay(r);}if(HorizontalMaximum>0){var r=HorizontalThumb();Fill(g,Design.C("#667789"),r);MarkDirectOverlay(r);}}
  Bitmap CaptureClient(){var image=new Bitmap(ClientSize.Width,ClientSize.Height);using var g=Graphics.FromImage(image);OnPaint(new PaintEventArgs(g,new Rectangle(Point.Empty,ClientSize)));return image;}
 }

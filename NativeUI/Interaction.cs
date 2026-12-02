@@ -13,7 +13,7 @@ internal sealed partial class NativeForm {
   FormClosed+=(_,_)=>scrollMotion.Dispose();
  }
  protected override void OnMouseMove(MouseEventArgs e){
-  base.OnMouseMove(e);mouse=e.Location;UpdateIconHover();
+  base.OnMouseMove(e);mouse=e.Location;
   if(verticalDrag||horizontalDrag){if(verticalDrag){var thumb=VerticalThumb();float travel=Math.Max(1,ViewHeight-thumb.Height);scroll.Value=Math.Clamp(scrollbarStart+(int)((e.Y-scrollbarAnchor.Y)/zoom/travel*VerticalMaximum),0,VerticalMaximum);}else {var thumb=HorizontalThumb();float travel=Math.Max(1,ViewWidth-24-thumb.Width);horizontal.Value=Math.Clamp(scrollbarStart+(int)((e.X-scrollbarAnchor.X)/zoom/travel*HorizontalMaximum),0,HorizontalMaximum);}Invalidate();return;}
   if(sliderDrag){SetSmoothing(e.X);return;}
   if(drag){if(Math.Abs(e.X-dragStart.X)>2&&chartZoom>1){chartOffset=Math.Clamp(panStart-(e.X-dragStart.X)/(float)Math.Max(1,graphBox.Width),0,Math.Max(0,1-1/chartZoom));chartKey="";InvalidateGraph();}return;}
@@ -21,7 +21,7 @@ internal sealed partial class NativeForm {
   Cursor=hit.Click!=null?Cursors.Hand:graphBox.Contains(mouse)&&chartZoom>1?Cursors.SizeWE:sliderBox.Contains(mouse)?Cursors.Hand:Cursors.Default;
   if(hotBox!=hit.Box){hotBox=hit.Box;Invalidate();}else base.Invalidate();
  }
- protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);mouse=new Point(-100,-100);UpdateIconHover();hotBox=RectangleF.Empty;Invalidate();}
+ protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);mouse=new Point(-100,-100);hotBox=RectangleF.Empty;Invalidate();}
  protected override void OnMouseDown(MouseEventArgs e){
   base.OnMouseDown(e);if(e.Button!=MouseButtons.Left)return;
   var logical=new PointF(e.X/zoom,e.Y/zoom);scrollMotion.Stop();

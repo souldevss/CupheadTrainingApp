@@ -43,7 +43,7 @@ internal sealed partial class NativeForm
             using (var pen = new Pen(color, 1.5f)) g.DrawRectangle(pen, clears.X, clears.Y, clears.Width, clears.Height);
             ImageAt(g, d.Portrait(name), new RectangleF(xx - 13, bottom + 10, 26, 26));
             Hit(new RectangleF(xx - stepWidth / 2, top, stepWidth, bottom - top + 38),
-                () => { bossName = name; view = "bosses"; chartKey = ""; Invalidate(); },
+                () => OpenBoss(name),
                 $"{d.Name(name)} · {d.T("autolog.playtime")}: {Design.Duration(stats.TotalPlaytimeSeconds)} · {d.T("autolog.clears-label")}: {stats.Clears}");
         }
         contentHeight = y + 420;

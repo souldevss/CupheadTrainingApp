@@ -14,7 +14,7 @@
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>App.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en;pt-BR</SatelliteResourceLanguages>
-    <Version>1.5.1</Version>
+    <Version>1.5.2</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <PropertyGroup Condition="'$(DeveloperBuild)' == 'true'">
@@ -35,7 +35,7 @@
     </Content>
     <Content Include="NativeUI\boss-log.png" Link="Web/assets/icons/boss-log.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="NativeUI\isle-one.png" Link="Web/assets/Isles/isle-one.png" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Web\assets\**\*;Web\isle\**\*">
+    <Content Include="Web\assets\**\*" Exclude="Web\assets\backgrounds\layout box.png;Web\assets\Isles\ch-inkwell-isle-one.webp">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <!-- v1.4's updater requires this marker when validating its next package. -->
