@@ -1,15 +1,15 @@
 # Cuphead Training App
 
-Practice tracker for Cuphead speedruns on Windows. Records clears, deaths, and playtime automatically, with graphs to follow your progress.
+Practice tracker for Cuphead speedruns on Windows. Records clears, deaths, and playtime automatically, with graphs to followz progress.
 
 **[Download v1.5.3](https://github.com/souldevss/CupheadTrainingApp/releases/tag/v1.5.3)** · [Release notes](release-notes/v1.5.3.md) · [Web training table](https://souldevss.github.io/CupheadTrainingTable/)
 
 > [!CAUTION]
-> **Windows may block the app, even if an earlier version worked.**
+> **Windows may block the app.**
 > Releases are unsigned. SmartScreen can show an unknown-publisher warning, and Smart App Control can block the executable or its DLLs. This project does not currently have a trusted signing certificate.
 
 > [!WARNING]
-> **This project is fully vibe-coded with AI assistance.** Expect bugs, particularly on game versions and setups that have not been tested.
+> **This project is fully vibe-coded with AI assistance.** Expect bugs.
 
 ## Install
 
@@ -31,7 +31,7 @@ Requires 64-bit Windows. **.NET is included; WebView2 is no longer required.** S
 
 Supports **Legacy (1.0)**, **1.1+**, and **DLC**, with separate DLC Lobber/Spread and Charge/Spread histories. Legacy uses Lobber/Roundabout; 1.1+ uses Lobber/Spread. Forest Follies uses Peashooter, and Mausoleum has no equipment restriction.
 
-## Your data
+## Data
 
 History stays in `%LocalAppData%\CupheadTrainingLog\training.db`. Automatic backups are in `%LocalAppData%\CupheadTrainingLog\Backups\cuphead-training-auto-backup.json`; interface settings are in the adjacent `WebView2` folder.
 
