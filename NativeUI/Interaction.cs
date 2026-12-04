@@ -14,6 +14,7 @@ internal sealed partial class NativeForm {
  }
  protected override void OnMouseMove(MouseEventArgs e){
   base.OnMouseMove(e);mouse=e.Location;
+  if(pianoDragging){SetMousePianoKey(PianoKeyUnderMouse(e.Location));return;}
   if(verticalDrag||horizontalDrag){if(verticalDrag){var thumb=VerticalThumb();float travel=Math.Max(1,ViewHeight-thumb.Height);scroll.Value=Math.Clamp(scrollbarStart+(int)((e.Y-scrollbarAnchor.Y)/zoom/travel*VerticalMaximum),0,VerticalMaximum);}else {var thumb=HorizontalThumb();float travel=Math.Max(1,ViewWidth-24-thumb.Width);horizontal.Value=Math.Clamp(scrollbarStart+(int)((e.X-scrollbarAnchor.X)/zoom/travel*HorizontalMaximum),0,HorizontalMaximum);}Invalidate();return;}
   if(sliderDrag){SetSmoothing(e.X);return;}
   if(drag){if(Math.Abs(e.X-dragStart.X)>2&&chartZoom>1){chartOffset=Math.Clamp(panStart-(e.X-dragStart.X)/(float)Math.Max(1,graphBox.Width),0,Math.Max(0,1-1/chartZoom));chartKey="";InvalidateGraph();}return;}
@@ -27,10 +28,16 @@ internal sealed partial class NativeForm {
   var logical=new PointF(e.X/zoom,e.Y/zoom);scrollMotion.Stop();
   if(VerticalMaximum>0&&e.X>=ClientSize.Width-10){verticalDrag=true;scrollbarStart=scroll.Value;scrollbarAnchor=e.Location;Capture=true;if(!VerticalThumb().Contains(logical)){scroll.Value=Math.Clamp((int)(logical.Y/ViewHeight*VerticalMaximum),0,VerticalMaximum);scrollbarStart=scroll.Value;Invalidate();}return;}
   if(HorizontalMaximum>0&&e.Y>=ClientSize.Height-10){horizontalDrag=true;scrollbarStart=horizontal.Value;scrollbarAnchor=e.Location;Capture=true;return;}
+  if(page=="fun" && pianoOpen){
+   int key=PianoKeyUnderMouse(e.Location);
+   if(key>=0){pianoDragging=true;Capture=true;SetMousePianoKey(key);return;}
+  }
   if(sliderBox.Contains(e.Location)){sliderDrag=true;Capture=true;SetSmoothing(e.X);}
   else if(graphBox.Contains(e.Location)&&chartZoom>1){drag=true;Capture=true;dragStart=e.Location;panStart=chartOffset;}
  }
- protected override void OnMouseUp(MouseEventArgs e){bool was=drag||sliderDrag||verticalDrag||horizontalDrag;drag=sliderDrag=verticalDrag=horizontalDrag=false;Capture=false;base.OnMouseUp(e);if(e.Button==MouseButtons.Left&&!was){var hit=hits.LastOrDefault(h=>h.Box.Contains(e.Location));if(hit.Click!=null){editingCount=false;try{if(!smoke)clickSound.Play();}catch(InvalidOperationException){}hit.Click();if(!sceneDirty&&!graphDirty)Invalidate();else base.Invalidate();}}base.Invalidate();}
+ protected override void OnMouseUp(MouseEventArgs e){if(pianoDragging && e.Button!=MouseButtons.Left){base.OnMouseUp(e);return;}
+  bool was=pianoDragging||drag||sliderDrag||verticalDrag||horizontalDrag;
+  if(pianoDragging)EndPianoDrag();drag=sliderDrag=verticalDrag=horizontalDrag=false;Capture=false;base.OnMouseUp(e);if(e.Button==MouseButtons.Left&&!was){var hit=hits.LastOrDefault(h=>h.Box.Contains(e.Location));if(hit.Click!=null){editingCount=false;try{if(!smoke)clickSound.Play();}catch(InvalidOperationException){}hit.Click();if(!sceneDirty&&!graphDirty)Invalidate();else base.Invalidate();}}base.Invalidate();}
  protected override void OnMouseWheel(MouseEventArgs e){
   if((ModifierKeys&Keys.Control)!=0){zoom=Math.Clamp(zoom+(e.Delta>0?.1f:-.1f),.65f,1.6f);Invalidate();return;}
   if(graphBox.Contains(e.Location)){ZoomGraph(e.Delta>0?1.2f:1/1.2f,(e.X-graphBox.Left)/graphBox.Width);return;}

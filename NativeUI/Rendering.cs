@@ -27,6 +27,10 @@ internal sealed partial class NativeForm {
  }
  void PaintOverlays(Graphics g)
  {
+  if (page == "fun") {
+   if (pianoOpen) PaintHeldPianoKeys(g);
+   else if (wheelTimer.Enabled) PaintWheel(g);
+  }
   PaintAnimatedIcons(g);
   PaintHover(g);
   PaintScrollbars(g);
@@ -39,7 +43,7 @@ internal sealed partial class NativeForm {
   DrawCachedBackground(g,w,h);
   g.TranslateTransform(0,-scroll.Value/zoom);Header(g,w);
   float left=page=="log"?78:Math.Max(12,(w-1180)/2),width=Math.Min(1180,w-left-12),y=page=="log"?132:136;
-  if(page=="training")Training(g,left,y,width);else if(page=="table")Table(g,12,y,w-24);else if(page=="log")Log(g,left,y,width);else if(page=="backups")Backups(g,left,y,width);else Info(g,left,y,width);
+  if(page=="training")Training(g,left,y,width);else if(page=="table")Table(g,12,y,w-24);else if(page=="log")Log(g,left,y,width);else if(page=="backups")Backups(g,left,y,width);else if(page=="fun")Fun(g,left,y,width);else Info(g,left,y,width);
   // Body padding reserves the watcher, but only real content creates overflow.
   int viewport=Math.Max(1,ClientSize.Height);scroll.LargeChange=viewport;scroll.Maximum=Math.Max(viewport-1,(int)Math.Ceiling(contentHeight*zoom+43)-1);scroll.Value=Math.Min(scroll.Value,VerticalMaximum);
   g.ResetTransform();g.ScaleTransform(RenderScale*zoom,RenderScale*zoom);

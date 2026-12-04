@@ -44,7 +44,7 @@ internal sealed partial class NativeForm
 
     void LayoutWeaponMenu(float center)
     {
-        if (page is not ("training" or "log" or "table")) return;
+        if (page is not ("training" or "log" or "table" or "fun")) return;
         weaponMenuBounds = new RectangleF(center + 95, 17 - scroll.Value / zoom, 64, 29);
         if (!d.Category.StartsWith("DLC")) return;
         for (int i = 0; i < 2; i++)

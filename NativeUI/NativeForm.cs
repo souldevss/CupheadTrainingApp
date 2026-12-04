@@ -44,7 +44,7 @@ internal sealed partial class NativeForm : Form
         else ApplyPreferences(NativeData.ReadPreferences(dataDir));
         fonts.AddFontFile(Path.Combine(AppContext.BaseDirectory, "Web/assets/fonts/cuphead-vogue-bold.ttf"));
         Text = ProductionBuild?(d.Language=="pt-BR"?"App de treino de Cuphead":"Cuphead Training App"):direct2DRequested?"Cuphead Training App — Direct2D test":"Cuphead Training App — Native C# test"; Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); ClientSize = new Size(1366, 850); MinimumSize = new Size(820, 540);KeyPreview=true; StartPosition = FormStartPosition.CenterScreen; DoubleBuffered = true; AutoScaleMode = AutoScaleMode.Dpi; scroll.Visible=false;horizontal.Visible=false; horizontal.Scroll += (_, _) => Invalidate();
-        InitInteraction();scroll.Scroll += (_, _) => Invalidate(); Resize += (_, _) => Invalidate();
+        InitInteraction();InitWheel();InitPiano();scroll.Scroll += (_, _) => Invalidate(); Resize += (_, _) => Invalidate();
         tracker.StatusChanged += s => { if (status != s) { status = s; Invalidate(); } }; tracker.AttemptLogged += _ => RefreshStats(); tracker.DeathLogged += RefreshStats; tracker.VersionWarning += s => { status = s; Invalidate(); };
         poll.Tick += (_, _) => { if (watching && !smoke) tracker.Tick(); if (db.Revision != revision) RefreshStats(); if (tracker.LiveAttempt != null && bossName == tracker.LiveAttempt.BossName) { if (liveSeconds != tracker.LiveAttempt.Seconds) { liveSeconds = tracker.LiveAttempt.Seconds; liveStamp = Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency; } if (!livePaint.Enabled) livePaint.Start(); InvalidateGraph(); } else livePaint.Stop(); }; poll.Start(); livePaint.Tick += (_, _) => InvalidateGraph();
         animation.Tick += (_, _) => { if (!AdvanceGraphMotion()) animation.Stop(); InvalidateGraph(); };
@@ -54,7 +54,7 @@ internal sealed partial class NativeForm : Form
         if (smoke&&!args.Contains("--compare")) VerifyLogic();
         if(args.Contains("--compare")) RegisterComparison(args);
         else if(args.Contains("--benchmark"))Shown+=async (_,_)=>await BenchmarkRenderer();
-        else if (smoke) Shown += async (_, _) => { await Task.Delay(100); Directory.CreateDirectory(smokeDir); foreach (bool light in new[] { false, true }) foreach (string p in new[] { "training", "table", "bosses", "detail", "overall", "comparison", "backups", "info" }) { d.Light = light; page = p is "bosses" or "detail" or "overall" or "comparison" ? "log" : p; view = p == "detail" ? "bosses" : p; bossName = p == "detail" ? Design.S(d.Bosses.First(), "name") : null; chartKey = "";  Invalidate(); await Task.Delay(350); using(var primed=CaptureClient()){}if(p is not "bosses" and not "table")Check(VerticalMaximum==0,$"Unexpected scrollbar on {p}: {VerticalMaximum}");if(p=="detail"&&!light){VerifyHoverAndMotion();VerifyFastRenderer();}using var image = CaptureClient(); image.Save(Path.Combine(smokeDir, $"{(light ? "light" : "dark")}-{p}.png")); } File.WriteAllText(Path.Combine(smokeDir, "result.txt"), $"PASS: {stats.Count} bosses, {activity.Count} outcomes, 16 screenshots; 12 original averaging cases; hover, scrollbar, cached rendering and interrupted animation checks passed; no WebView."); Close(); };
+        else if (smoke) Shown += async (_, _) => { await Task.Delay(100); Directory.CreateDirectory(smokeDir); foreach (bool light in new[] { false, true }) foreach (string p in new[] { "training", "table", "bosses", "detail", "overall", "comparison", "backups", "info", "fun" }) { d.Light = light; page = p is "bosses" or "detail" or "overall" or "comparison" ? "log" : p; view = p == "detail" ? "bosses" : p; bossName = p == "detail" ? Design.S(d.Bosses.First(), "name") : null; chartKey = "";  Invalidate(); await Task.Delay(350); using(var primed=CaptureClient()){}if(p is not "bosses" and not "table")Check(VerticalMaximum==0,$"Unexpected scrollbar on {p}: {VerticalMaximum}");if(p=="detail"&&!light){VerifyHoverAndMotion();VerifyFastRenderer();}if(p=="fun") await VerifyWheelSpin();using var image = CaptureClient(); image.Save(Path.Combine(smokeDir, $"{(light ? "light" : "dark")}-{p}.png")); } File.WriteAllText(Path.Combine(smokeDir, "result.txt"), $"PASS: {stats.Count} bosses, {activity.Count} outcomes, 18 screenshots; 12 original averaging cases; hover, scrollbar, cached rendering and interrupted animation checks passed; no WebView."); Close(); };
     }
     partial void SeedComparison(string path);
     partial void RegisterComparison(string[] args);
@@ -72,7 +72,7 @@ internal sealed partial class NativeForm : Form
         attempts = false;
     }
 
-    void Navigate(string next) { graphBox = sliderBox = RectangleF.Empty; page = next; scroll.Value = 0; bossName = null; view = "bosses"; chartKey = ""; Invalidate(); }
+    void Navigate(string next) { StopPiano(); graphBox = sliderBox = RectangleF.Empty; page = next; scroll.Value = 0; bossName = null; view = "bosses"; chartKey = ""; Invalidate(); }
     Font FontAt(int size) { if (!fontCache.TryGetValue(size, out var f)) fontCache[size] = f = new Font(fonts.Families[0], size, FontStyle.Regular, GraphicsUnit.Pixel); return f; }
     Image Asset(string path) { if (string.IsNullOrEmpty(path) || path.StartsWith("http")) return null; path = Path.Combine(AppContext.BaseDirectory, "Web", Uri.UnescapeDataString(path)); if (!images.TryGetValue(path, out var im)) { try { using var source = Image.FromFile(path); im = new Bitmap(source); } catch (ArgumentException) { im = null; } catch (FileNotFoundException) { im = null; } images[path] = im; } return im; }
     void TextAt(Graphics g, string text, float x, float y, float width, int size, Color? color = null, bool center = false) { while (size > 11 && g.MeasureString(text,FontAt(size),PointF.Empty,StringFormat.GenericTypographic).Width > width) size--; using var b = new SolidBrush(color ?? d.Ink); using var format = new StringFormat(StringFormat.GenericTypographic) { Alignment = center ? StringAlignment.Center : StringAlignment.Near, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter, FormatFlags = StringFormatFlags.NoWrap }; g.DrawString(text, FontAt(size), b, new RectangleF(x, y, width, size * 1.7f), format); }
@@ -105,7 +105,7 @@ internal sealed partial class NativeForm : Form
     void Header(Graphics g,float w){
         float cx=w/2;Button(g,d.T("ui.check-for-updates"),new RectangleF(12,17,139,28),CheckUpdates);
         string[] keys={"1-1","legacy","DLC:lobber"},names={"1.1+","Legacy","DLC"};float[] widths={45,61,47};Color[] colors={Design.C("#9370db"),Design.C("#20b2aa"),Design.C("#9fe2bf")};float bx=cx-81;
-        if(page is "training" or "log" or "table")for(int i=0;i<3;i++){int index=i;var r=new RectangleF(bx,17,widths[i],29);Fill(g,d.Shadow,new RectangleF(r.X+3,r.Y+3,r.Width,r.Height));
+        if(page is "training" or "log" or "table" or "fun")for(int i=0;i<3;i++){int index=i;var r=new RectangleF(bx,17,widths[i],29);Fill(g,d.Shadow,new RectangleF(r.X+3,r.Y+3,r.Width,r.Height));
             bool active=d.Category.Split(':')[0]==keys[i].Split(':')[0];
             void DrawCategory(Graphics target, RectangleF area)
             {
@@ -116,9 +116,10 @@ internal sealed partial class NativeForm : Form
             DrawCategory(g,r);if(!active){Hit(r,()=>{StartWeaponMenu(keys[index].StartsWith("DLC"));d.Category=keys[index];recentLimit=bossLimit=AttemptPageSize;bossName=null;chartZoom=1;chartOffset=0;graphIdentity=null;focusedOverallBoss=null;RefreshStats();});RegisterButtonArt(DrawCategory);}bx+=widths[i]+5;}
         LayoutWeaponMenu(cx);
         HeaderIcon(g,"assets/icons/"+(d.Language=="en"?"br flag.png":"us flag.png"),new RectangleF(w-84,17,34,30),()=>{d.Language=d.Language=="en"?"pt-BR":"en";Invalidate();});HeaderIcon(g,"assets/icons/"+(d.Light?"dark mode.png":"light mode.png"),new RectangleF(w-44,17,30,30),()=>{d.Light=!d.Light;Invalidate();});
+        Button(g, "", new RectangleF(w - 52, 67, 40, 40), page=="fun" ? null : ()=>Navigate("fun"), page=="fun" ? d.Selection : d.Deep, d.Portrait("King Dice"));
         string[] labels={d.T("nav.training"),d.T("autolog.title"),d.T("nav.time-table"),"",""},icons={"training.png","boss-log.png","time-table.png","backups.png","info.png"};
         bool named=w>=1120;float[] navWidths=named?new[]{99f,128f,116f,40f,40f}:new[]{40f,40f,40f,40f,40f};float total=navWidths.Sum()+37,x=cx-total/2;Box(g,new RectangleF(x,62,total,50),d.Deep,2);x+=5;
-        for(int i=0;i<5;i++){string target=MainPages[i];if(i==3){Line(g,d.Border,x+2,67,x+2,105);x+=11;}var r=new RectangleF(x,67,navWidths[i],40);Button(g,named?labels[i]:"",r,page==target?null:()=>Navigate(target),page==target?d.Selection:d.Deep,"assets/icons/"+icons[i]);if(i>=3 && page!=target)Hit(r,()=>Navigate(target),d.T(i==3?"nav.backups":"ui.info-aria"));x+=navWidths[i]+4;}
+        for(int i=0;i<MainPages.Length;i++){string target=MainPages[i];if(i==3){Line(g,d.Border,x+2,67,x+2,105);x+=11;}var r=new RectangleF(x,67,navWidths[i],40);Button(g,named?labels[i]:"",r,page==target?null:()=>Navigate(target),page==target?d.Selection:d.Deep,"assets/icons/"+icons[i]);if(i>=3 && page!=target)Hit(r,()=>Navigate(target),d.T(i==3?"nav.backups":"ui.info-aria"));x+=navWidths[i]+4;}
         Line(g,d.Border,12,118,w-12,118,2);
     }
     void HeaderIcon(Graphics g,string path,RectangleF rect,Action action){ImageAt(g,path,rect);Hit(rect,action);RegisterButtonArt((target,area)=>ImageAt(target,path,area));}

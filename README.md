@@ -2,7 +2,7 @@
 
 Practice tracker for Cuphead speedruns on Windows. Records clears, deaths, and playtime automatically, with graphs to followz progress.
 
-**[Download v1.5.4](https://github.com/souldevss/CupheadTrainingApp/releases/tag/v1.5.4)** · [Release notes](release-notes/v1.5.4.md) · [Web training table](https://souldevss.github.io/CupheadTrainingTable/)
+**[Download v1.6.0](https://github.com/souldevss/CupheadTrainingApp/releases/tag/v1.6.0)** · [Release notes](release-notes/v1.6.0.md) · [Web training table](https://souldevss.github.io/CupheadTrainingTable/)
 
 > [!CAUTION]
 > **Windows may block the app.**
@@ -13,7 +13,7 @@ Practice tracker for Cuphead speedruns on Windows. Records clears, deaths, and p
 
 ## Install
 
-1. Download `CupheadTrainingApp-1.5.4-win-x64.zip` from the release page.
+1. Download `CupheadTrainingApp-1.6.0-win-x64.zip` from the release page.
 2. Extract the **whole ZIP** and open `CupheadTrainingApp.exe`.
 3. Launch Cuphead. The watcher status shows when the app connects.
 
@@ -28,6 +28,7 @@ Requires 64-bit Windows. **.NET is included; WebView2 is no longer required.** S
 | Time Table | Rank targets and reference videos. |
 | Backups | Import or export your data. A local backup refreshes every 10 minutes. |
 | How it Works | Rank explanations and the distribution curve. |
+| King Dice | Spin the boss wheel or play the piano with your keyboard or mouse. |
 
 Supports **Legacy (1.0)**, **1.1+**, and **DLC**, with separate DLC Lobber/Spread and Charge/Spread histories. Legacy uses Lobber/Roundabout; 1.1+ uses Lobber/Spread. Forest Follies uses Peashooter, and Mausoleum has no equipment restriction.
 
@@ -48,7 +49,7 @@ dotnet build .\CupheadTrainingApp.csproj -c Release
 dotnet run --project .\CupheadTrainingApp.csproj -c Release
 ```
 
-For a ZIP with .NET included, run `powershell -ExecutionPolicy Bypass -File .\scripts\Publish.ps1 -Version 1.5.4`. The ZIP and SHA-256 checksum appear in `artifacts/`. Releases are built automatically when a version tag is pushed with matching notes in `release-notes/`.
+For a ZIP with .NET included, run `powershell -ExecutionPolicy Bypass -File .\scripts\Publish.ps1 -Version 1.6.0`. The ZIP and SHA-256 checksum appear in `artifacts/`. Releases are built automatically when a version tag is pushed with matching notes in `release-notes/`.
 
 **To do:** Balance DLC times.
 
