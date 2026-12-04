@@ -4,7 +4,9 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
+using System.Xml.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -31,6 +33,58 @@ namespace CupheadTrainingApp.Services
         }
 
         internal static async Task<Update> CheckAsync(CancellationToken cancellation)
+        {
+            try
+            {
+                var update = await CheckReleaseListAsync(cancellation);
+                if (update != null) return update;
+            }
+            catch (HttpRequestException error) when (error.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+            {
+                // Public downloads and the release feed are available independently of the API quota.
+            }
+
+            string root = $"https://github.com/{Repository}/releases";
+            using var request = new HttpRequestMessage(HttpMethod.Head, root + "/latest");
+            using var response = await Client.SendAsync(request, cancellation);
+            response.EnsureSuccessStatusCode();
+            var page = response.RequestMessage?.RequestUri;
+            string prefix = $"/{Repository}/releases/tag/v";
+            if (page?.Host != "github.com" || !page.AbsolutePath.StartsWith(prefix, StringComparison.Ordinal))
+                throw new InvalidDataException("GitHub did not return a stable release page.");
+            string tagVersion = page.AbsolutePath[prefix.Length..];
+            if (!Regex.IsMatch(tagVersion, @"^\d+\.\d+\.\d+$") || !Version.TryParse(tagVersion, out var latest) || latest <= InstalledVersion)
+                return null;
+
+            string package = PackageName(latest);
+            string archive = $"{root}/download/v{latest}/{package}.zip";
+            foreach (string url in new[] { archive, archive + ".sha256" })
+            {
+                using var assetRequest = new HttpRequestMessage(HttpMethod.Head, url);
+                using var asset = await Client.SendAsync(assetRequest, cancellation);
+                if (asset.StatusCode == HttpStatusCode.NotFound) return null;
+                asset.EnsureSuccessStatusCode();
+            }
+
+            string notes = page.AbsoluteUri;
+            try
+            {
+                XNamespace atom = "http://www.w3.org/2005/Atom";
+                var feed = XDocument.Parse(await Client.GetStringAsync(root + ".atom", cancellation));
+                var entry = feed.Root?.Elements(atom + "entry").FirstOrDefault(item =>
+                    item.Elements(atom + "link").Any(link => (string)link.Attribute("href") == page.AbsoluteUri));
+                string html = entry?.Element(atom + "content")?.Value;
+                if (!string.IsNullOrWhiteSpace(html))
+                    notes = WebUtility.HtmlDecode(Regex.Replace(html, "<[^>]+>", "")).Trim();
+            }
+            catch (Exception error) when (error is HttpRequestException or System.Xml.XmlException)
+            {
+                // The release page is still available when its notes cannot be loaded.
+            }
+            return new Update(new Release(latest, notes), $"v{latest}\r\n{notes}", package);
+        }
+
+        private static async Task<Update> CheckReleaseListAsync(CancellationToken cancellation)
         {
             const int pageSize = 100;
             var newer = new List<Release>();

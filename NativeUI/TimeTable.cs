@@ -29,7 +29,7 @@ internal sealed partial class NativeForm {
   }
   void HeaderRow(float yy,bool total)
   {
-   Cell(x,yy,total?labelWidth:isleWidth,rowHeight,d.Accent,d.T(total?"header.total":"header.islands"),d.Ink);
+   Cell(x,yy,total?labelWidth:isleWidth,rowHeight,d.Accent,d.T(total?"header.isle-times":"header.islands"),d.Ink);
    if(!total)Cell(x+isleWidth,yy,bossWidth,rowHeight,d.Accent,d.T("header.levels"),d.Ink);
    RankCells(yy);
   }
@@ -39,14 +39,20 @@ internal sealed partial class NativeForm {
    foreach(var boss in bosses){string name=Design.S(boss,"name");Color bg=Design.C(Design.S(boss,"background")),ink=Design.C(Design.S(boss,"color"));Fill(g,bg,new RectangleF(x+isleWidth,y,bossWidth,rowHeight));ImageAt(g,d.Portrait(name),new RectangleF(x+isleWidth+5,y+2,28,28));TextAt(g,d.Name(name),x+isleWidth+39,y+3,bossWidth-45,16,ink);RankCells(y,d.Times(boss),Design.S(boss,"wrUrl"));y+=rowHeight;}
   }
   y+=14;HeaderRow(y,true);y+=rowHeight;var sum=new double[d.Ranks.Length];
+  void TotalRow(double[] values)
+  {
+   for (int rank = 0; rank < sum.Length; rank++) sum[rank] += values[rank];
+   RankCells(y, values);
+   y += rowHeight;
+  }
   foreach(var isle in d.Isles){var values = new double[sum.Length];
    foreach (var boss in isle["levels"].AsArray()) {
     var times = d.Times(boss.AsObject());
     for (int rank = 0; rank < values.Length; rank++) values[rank] += times[rank];
    }
-   for (int rank = 0; rank < values.Length; rank++) sum[rank] += values[rank];
-   IsleTone(g,Design.S(isle,"name"),new RectangleF(x,y,labelWidth,rowHeight),Design.C(Design.S(isle,"color")));TextAt(g,d.Name(Design.S(isle,"name")),x+6,y+3,labelWidth-12,16,Design.C("#20124d"));RankCells(y,values);y+=rowHeight;}
-  if(d.Route["residual"]?["times"] is JsonArray residual){Cell(x,y,labelWidth,rowHeight,Color.Gray,"Residual",Design.C("#20124d"));RankCells(y,residual.Select(n=>n.GetValue<double>()).ToArray());y+=rowHeight;}
-  Cell(x,y,labelWidth,rowHeight,Design.C("#1d595e"),"Sob",Design.C("#faeb69"));RankCells(y,sum);y+=rowHeight;contentHeight=y+10;
+
+   IsleTone(g,Design.S(isle,"name"),new RectangleF(x,y,labelWidth,rowHeight),Design.C(Design.S(isle,"color")));TextAt(g,d.Name(Design.S(isle,"name")),x+6,y+3,labelWidth-12,16,Design.C("#20124d"));TotalRow(values);}
+  if(d.Route["residual"] is JsonObject residual){Cell(x,y,labelWidth,rowHeight,Color.Gray,d.T("header.residual"),Design.C("#20124d"));TotalRow(d.Times(residual));}
+  Cell(x,y,labelWidth,rowHeight,Design.C("#1d595e"),d.T("header.sob"),Design.C("#faeb69"));RankCells(y,sum);y+=rowHeight;contentHeight=y+10;
  }
 }

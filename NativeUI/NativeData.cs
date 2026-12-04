@@ -45,7 +45,9 @@ internal static class NativeData
         if (backup?["nativePreferences"] is JsonObject native)
             return Normalize(native.Deserialize<NativePreferences>(JsonOptions) ?? new());
         if (backup?["localStorage"] is not JsonObject storage) return null;
-        return Normalize(new(Design.S(storage, "cuphead-training-lang", "en"), Design.S(storage, "cupheadLogCategory", "1-1"), Design.S(storage, "cupheadLightMode") == "true"));
+        int count = int.TryParse(Design.S(storage, "cupheadTrainingAverageCount"), out int value) && value > 0 ? value : 10;
+        return Normalize(new(Design.S(storage, "cuphead-training-lang", "en"), Design.S(storage, "cupheadLogCategory", "1-1"), Design.S(storage, "cupheadLightMode") == "true",
+            count, Design.S(storage, "cupheadTrainingComparison") == "average"));
     }
     static JsonObject ReadObject(string path)
     {
@@ -60,6 +62,14 @@ internal static class NativeData
         prefs = Normalize(prefs);
         storage["cuphead-training-lang"] = prefs.Language;
         storage["cupheadLogCategory"] = prefs.Category;
+        storage["cupheadTrainingComparison"] = prefs.AverageComparison ? "average" : "pb";
+        storage["cupheadTrainingAverageCount"] = prefs.ComparisonCount.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        storage["cupheadSpeedrunCategory"] = prefs.Category.Split(':')[0];
+        if (prefs.Category.StartsWith("DLC:"))
+        {
+            storage["cupheadDlcSubOption"] = prefs.Category[4..];
+            storage["cupheadLogDlcSubOption"] = prefs.Category[4..];
+        }
         storage["cupheadLightMode"] = prefs.Light ? "true" : "false";
         var payload = new { format = "cuphead-training-table-backup", version = 1, exportedAt = DateTime.UtcNow,
             nativePreferences = prefs, localStorage = storage, database = database.ExportBackup() };

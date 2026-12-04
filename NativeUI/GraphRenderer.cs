@@ -90,7 +90,7 @@ internal sealed partial class NativeForm {
   double pos=frame.Start+(pointer.X-graphBox.X)/graphBox.Width*frame.Span;
   var curve=graphPercent?SelectOverallCurve(frame):frame.Curves.FirstOrDefault();if(curve==null||curve.Points.Length==0)return null;
   var point=graphPercent?TrendMath.Sample(curve.Points,pos):TrendMath.Nearest(curve.Points,pos);string death=d.T("autolog.overall-deaths-percent").Replace("{percent}",d.Percent(point.Death));
-  if(graphPercent)return d.T(point.Time<=0?"autolog.overall-faster":"autolog.overall-slower").Replace("{percent}",d.Percent(Math.Abs(point.Time)))+" · "+death;
+  if(graphPercent)return d.T(Math.Abs(point.Time)<.05?"autolog.overall-no-change":point.Time<0?"autolog.overall-faster":"autolog.overall-slower").Replace("{percent}",d.Percent(Math.Abs(point.Time)))+" · "+death;
   return Design.Time(point.Time)+" · "+d.T("autolog.clears-range").Replace("{start}",point.First.ToString()).Replace("{end}",point.Last.ToString())+" · "+death;
  }
  void PaintHoverMarker(Graphics g,Point pointer){

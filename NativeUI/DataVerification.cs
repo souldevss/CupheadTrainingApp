@@ -22,9 +22,9 @@ internal sealed partial class NativeForm
             NativeData.HistoryPath(directory, true);
             using (var copy = new RunDatabase(safety)) Check(copy.GetCategoryStats("1-1")["Forest Follies"].Deaths == 0, "Safety snapshot must never be overwritten");
             Directory.CreateDirectory(Path.GetDirectoryName(backup));
-            File.WriteAllText(backup, "{\"localStorage\":{\"cuphead-training-lang\":\"pt-BR\",\"cupheadLogCategory\":\"DLC:charge\",\"cupheadLightMode\":\"true\",\"custom-kept\":\"yes\"}}");
+            File.WriteAllText(backup, "{\"localStorage\":{\"cuphead-training-lang\":\"pt-BR\",\"cupheadLogCategory\":\"DLC:charge\",\"cupheadLightMode\":\"true\",\"cupheadTrainingComparison\":\"average\",\"cupheadTrainingAverageCount\":\"20\",\"custom-kept\":\"yes\"}}");
             var prefs = NativeData.ReadPreferences(directory);
-            Check(prefs.Language == "pt-BR" && prefs.Category == "DLC:charge" && prefs.Light, "Migrate WebView settings from its automatic backup");
+            Check(prefs.Language == "pt-BR" && prefs.Category == "DLC:charge" && prefs.Light && prefs.AverageComparison && prefs.ComparisonCount == 20, "Migrate WebView settings from its automatic backup");
             NativeData.WriteBackup(backup, sample, prefs with { ComparisonCount = 50, AverageComparison = true }, backup);
             var roundtrip = JsonNode.Parse(File.ReadAllText(backup));
             Check(roundtrip["localStorage"]["custom-kept"].GetValue<string>() == "yes", "Retain previous backup settings");
@@ -32,6 +32,10 @@ internal sealed partial class NativeForm
             Check(restored.ComparisonCount == 50 && restored.AverageComparison, "Backup must retain native comparison preferences");
             var payload = roundtrip["database"].Deserialize<RunDatabase.BackupPayload>(NativeData.JsonOptions);
             Check(payload.Attempts.Count == 1 && payload.Deaths.Count == 1, "Backup must retain every outcome");
+            sample.InsertAttempt("Forest Follies", "older-import", true, 90, DateTime.UtcNow.AddDays(-1), "1-1");
+            var history = sample.GetCategoryActivity("1-1");
+            Check(RecentClearAverage(history, "Forest Follies", 1) == 42 && RecentClearAverage(history, "Forest Follies", 3) == null,
+                "Late imports must not displace newer clears or fill incomplete windows");
             NativeData.SavePreferences(directory, restored);
             Check(NativeData.ReadPreferences(directory) == restored, "Native preferences must round-trip");
         }
