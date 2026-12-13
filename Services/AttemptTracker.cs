@@ -19,7 +19,6 @@ namespace CupheadTrainingApp.Services
         private bool loadingObserved;
         private bool nonWinningEndingObserved;
         private bool deathRecorded;
-        private bool versionWarningRaised;
         private bool clearArmed;
         private float platformingWinTime;
         private string recordingCategory;
@@ -28,12 +27,12 @@ namespace CupheadTrainingApp.Services
 
         public event Action<AttemptLoggedEvent> AttemptLogged;
         public event Action DeathLogged;
-        public event Action<string> StatusChanged;
-        public event Action<string> VersionWarning;
+        public event Action<TrackingStatus> StatusChanged;
 
-        public string LiveBossName => activeBossName;
-        public float LiveLevelTime { get; private set; }
-        public LiveAttemptInfo LiveAttempt { get; private set; }
+        public LiveAttemptInfo LiveAttempt
+        {
+            get; private set;
+        }
         public sealed record LiveAttemptInfo(string BossName, string CategoryKey, float Seconds);
 
         public AttemptTracker(RunDatabase database)
@@ -41,72 +40,104 @@ namespace CupheadTrainingApp.Services
             this.database = database;
         }
 
+        public void Pause()
+        {
+            ResetAttempt();
+            LiveAttempt = null;
+            StatusChanged?.Invoke(new("host.paused"));
+        }
+
         public void Tick()
+        {
+            try
+            {
+                PollGame();
+            }
+            catch (Exception error) when (error is System.ComponentModel.Win32Exception or InvalidOperationException or System.IO.IOException)
+            {
+                ResetAttempt();
+                LiveAttempt = null;
+                StatusChanged?.Invoke(new("host.memory-error"));
+            }
+        }
+
+        private void PollGame()
         {
             LiveAttempt = null;
             if (!memory.HookProcess())
             {
                 ResetAttempt();
-                StatusChanged?.Invoke("Waiting for Cuphead…");
+                StatusChanged?.Invoke(new("host.waiting"));
                 return;
             }
 
             if (memory.Program == null || memory.Program.HasExited)
             {
                 ResetAttempt();
-                StatusChanged?.Invoke("Cuphead closed");
+                StatusChanged?.Invoke(new("host.closed"));
                 return;
             }
 
             if (!memory.TryInitializeTrainingPointers())
             {
-                StatusChanged?.Invoke("Waiting for game memory…");
+                StatusChanged?.Invoke(new("host.waiting-memory"));
                 return;
             }
 
             PointerVersion version = MemoryManager.Version;
             if (version == PointerVersion.Unknown)
             {
-                StatusChanged?.Invoke("Game version unavailable — waiting for Cuphead assembly");
+                StatusChanged?.Invoke(new("host.version-unavailable"));
                 return;
             }
-            if (version != PointerVersion.Steam100 && version != PointerVersion.Steam115 && version != PointerVersion.SteamDLC)
+            if (version is not (PointerVersion.Steam100 or PointerVersion.Steam115 or PointerVersion.SteamDLC))
             {
-                if (!versionWarningRaised)
-                {
-                    versionWarningRaised = true;
-                    string msg = version switch
-                    {
-                        PointerVersion.Steam120 => "Detected Cuphead 1.2.x pointers. This app targets 1.1 speedrun (1.1.x / Steam115). Logging may be wrong.",
-                        _ => "Unsupported game build detected."
-                    };
-                    VersionWarning?.Invoke(msg);
-                }
+                ResetAttempt();
+                StatusChanged?.Invoke(new("host.unsupported-version"));
+                return;
             }
 
             if (memory.Loading())
             {
-                loadingObserved = true;
-                StatusChanged?.Invoke("Loading…");
+                Observe(default(AttemptSample) with
+                {
+                    Loading = true
+                });
                 return;
             }
 
-            string scene;
-            try { scene = memory.SceneName(); }
-            catch
+            string scene = memory.SceneName();
+            if (!TrainingLevels.TryGetByScene(scene, out _))
             {
-                ResetAttempt();
-                StatusChanged?.Invoke("Memory read error");
+                Observe(new(scene, 0, false, false, 0, version, null));
                 return;
             }
+            float time = memory.LevelTime();
+            bool ending = memory.LevelEnding(), won = memory.LevelWon();
+            float scoringTime = won ? ReadScoringTime() : 0;
+            memory.TryReadTrainingLoadout(out var loadout);
+            Observe(new AttemptSample(scene, time, ending, won, scoringTime, version, loadout));
+        }
 
+        internal void Observe(AttemptSample sample)
+        {
+            LiveAttempt = null;
+            if (sample.Loading)
+            {
+                loadingObserved = true;
+                StatusChanged?.Invoke(new("host.loading"));
+                return;
+            }
+            string scene = sample.Scene;
+            if (!float.IsFinite(sample.Time) || sample.Time < 0)
+                return;
             if (string.IsNullOrWhiteSpace(scene))
             {
                 if (activeBossName != null && attemptHasProgress)
                     FinishAttempt(cleared: false, timeSeconds: lastLevelTime);
 
                 ResetAttempt();
-                StatusChanged?.Invoke("In menu / overworld");
+                StatusChanged?.Invoke(new("host.menu"));
                 return;
             }
 
@@ -123,11 +154,12 @@ namespace CupheadTrainingApp.Services
                 {
                     // If the victory flag was missed between polls, freeze the
                     // last gameplay sample once, rather than read the results timer.
-                    if (platformingWinTime <= 0) platformingWinTime = lastLevelTime;
+                    if (platformingWinTime <= 0)
+                        platformingWinTime = lastLevelTime;
                     if (float.IsFinite(platformingWinTime) && platformingWinTime > 0)
                     {
                         FinishAttempt(cleared: true, timeSeconds: platformingWinTime);
-                        ReportAttemptStatus($"Clear logged — {activeBossName}");
+                        ReportAttemptStatus(new("host.clear-logged", activeBossName));
                     }
                 }
                 return;
@@ -139,7 +171,7 @@ namespace CupheadTrainingApp.Services
                     FinishAttempt(cleared: false, timeSeconds: lastLevelTime);
 
                 ResetAttempt();
-                StatusChanged?.Invoke($"Watching — {FriendlyScene(scene)}");
+                StatusChanged?.Invoke(new("host.watching-scene", FriendlyScene(scene)));
                 return;
             }
 
@@ -148,16 +180,10 @@ namespace CupheadTrainingApp.Services
                 activeBossName = levelDef.Name;
                 activeSceneId = scene;
                 lastLevelTime = 0;
-                endingHandled = false;
-                attemptFinished = false;
-                attemptHasProgress = false;
-                loadingObserved = false;
-                nonWinningEndingObserved = false;
+                ResetProgress();
                 deathRecorded = false;
-                clearArmed = false;
-                platformingWinTime = 0;
                 ResetLoadout();
-                StatusChanged?.Invoke($"Attempt: {activeBossName}");
+                StatusChanged?.Invoke(new("host.attempt", activeBossName));
             }
             else if (!string.Equals(activeBossName, levelDef.Name, StringComparison.OrdinalIgnoreCase))
             {
@@ -166,14 +192,8 @@ namespace CupheadTrainingApp.Services
                 activeBossName = levelDef.Name;
                 activeSceneId = scene;
                 lastLevelTime = 0;
-                endingHandled = false;
-                attemptFinished = false;
-                attemptHasProgress = false;
-                loadingObserved = false;
-                nonWinningEndingObserved = false;
+                ResetProgress();
                 deathRecorded = false;
-                clearArmed = false;
-                platformingWinTime = 0;
                 ResetLoadout();
             }
             else if (!string.Equals(activeSceneId, scene, StringComparison.OrdinalIgnoreCase))
@@ -186,33 +206,11 @@ namespace CupheadTrainingApp.Services
                 // timers restart on entry without ending the overall boss run.
                 activeSceneId = scene;
                 lastLevelTime = 0;
-                endingHandled = false;
-                attemptFinished = false;
-                attemptHasProgress = false;
-                loadingObserved = false;
-                nonWinningEndingObserved = false;
-                clearArmed = false;
-                platformingWinTime = 0;
+                ResetProgress();
             }
 
-            float levelTime;
-            try { levelTime = memory.LevelTime(); }
-            catch { levelTime = 0; }
-
-            LiveLevelTime = levelTime;
-
-            bool ending;
-            bool won;
-            try
-            {
-                ending = memory.LevelEnding();
-                won = memory.LevelWon();
-            }
-            catch
-            {
-                ending = false;
-                won = false;
-            }
+            float levelTime = sample.Time;
+            bool ending = sample.Ending, won = sample.Won;
 
             if (ending && !won)
                 nonWinningEndingObserved = true;
@@ -230,13 +228,7 @@ namespace CupheadTrainingApp.Services
                     && (nonWinningEndingObserved || (!loadingObserved && attemptHasProgress));
                 if (isDeath)
                     RecordDeath();
-                endingHandled = false;
-                attemptFinished = false;
-                attemptHasProgress = false;
-                loadingObserved = false;
-                nonWinningEndingObserved = false;
-                clearArmed = false;
-                platformingWinTime = 0;
+                ResetProgress();
                 ResetLoadout();
             }
             else if (levelTime > 0.5f)
@@ -250,7 +242,7 @@ namespace CupheadTrainingApp.Services
             }
 
             lastLevelTime = levelTime;
-            ValidateLoadout(levelDef);
+            ValidateLoadout(levelDef, sample.Loadout, sample.Version);
 
             // Require a fresh victory in the completion scene, not the won flag
             // left over while a defeated miniboss returns to the board.
@@ -268,18 +260,20 @@ namespace CupheadTrainingApp.Services
                     platformingWinTime = levelTime;
                 if (levelDef.IsPlatforming)
                 {
-                    if (platformingWinTime <= 0) return;
+                    if (platformingWinTime <= 0)
+                        return;
                     endingHandled = true;
                     FinishAttempt(cleared: true, timeSeconds: platformingWinTime);
-                    ReportAttemptStatus($"Clear logged — {levelDef.Name}");
+                    ReportAttemptStatus(new("host.clear-logged", levelDef.Name));
                 }
                 else
                 {
-                    float scoreTime = ReadScoringTime();
+                    float scoreTime = float.IsFinite(sample.ScoringTime) ? sample.ScoringTime : 0;
                     endingHandled = true;
-                    if (scoreTime <= 0) scoreTime = levelTime;
+                    if (scoreTime <= 0)
+                        scoreTime = levelTime;
                     FinishAttempt(cleared: true, timeSeconds: scoreTime);
-                    ReportAttemptStatus($"Clear logged — {levelDef.Name}");
+                    ReportAttemptStatus(new("host.clear-logged", levelDef.Name));
                 }
             }
             else
@@ -287,7 +281,7 @@ namespace CupheadTrainingApp.Services
                 if (canCompleteHere && !ending && !won && !attemptFinished && !endingHandled
                     && !loadoutRejected && recordingCategory != null && float.IsFinite(levelTime) && levelTime > 0)
                     LiveAttempt = new LiveAttemptInfo(activeBossName, recordingCategory, levelTime);
-                ReportAttemptStatus($"{activeBossName} | {FormatTime(levelTime)}");
+                ReportAttemptStatus(new("host.live-time", activeBossName, FormatTime(levelTime)));
             }
         }
 
@@ -312,7 +306,8 @@ namespace CupheadTrainingApp.Services
 
         private void RecordDeath()
         {
-            if (deathRecorded || loadoutRejected || recordingCategory == null) return;
+            if (deathRecorded || loadoutRejected || recordingCategory == null)
+                return;
             database.InsertDeath(
                 BossNameNormalizer.ToTrainingTableName(activeBossName),
                 activeSceneId ?? string.Empty,
@@ -358,21 +353,25 @@ namespace CupheadTrainingApp.Services
             });
         }
 
-        private void ResetAttempt()
+        private void ResetProgress()
         {
-            activeBossName = null;
-            activeSceneId = null;
-            lastLevelTime = 0;
             endingHandled = false;
             attemptFinished = false;
             attemptHasProgress = false;
             loadingObserved = false;
             nonWinningEndingObserved = false;
-            deathRecorded = false;
             clearArmed = false;
             platformingWinTime = 0;
+        }
+
+        private void ResetAttempt()
+        {
+            activeBossName = null;
+            activeSceneId = null;
+            lastLevelTime = 0;
+            ResetProgress();
+            deathRecorded = false;
             ResetLoadout();
-            LiveLevelTime = 0;
         }
 
         private void ResetLoadout()
@@ -382,38 +381,39 @@ namespace CupheadTrainingApp.Services
             loadoutStatus = null;
         }
 
-        private void ValidateLoadout(TrainingLevels.LevelDef level)
+        private void ValidateLoadout(TrainingLevels.LevelDef level, TrainingLoadout loadout, PointerVersion version)
         {
-            if (loadoutRejected || attemptFinished) return;
+            if (loadoutRejected || attemptFinished)
+                return;
             if (level.IsMausoleum)
             {
-                recordingCategory = MemoryManager.Version == PointerVersion.SteamDLC ? "DLC:shared" : MemoryManager.Version == PointerVersion.Steam100 ? "legacy" : "1-1";
+                recordingCategory = version == PointerVersion.SteamDLC ? "DLC:shared" : version == PointerVersion.Steam100 ? "legacy" : "1-1";
                 return;
             }
-            if (!memory.TryReadTrainingLoadout(out var loadout))
+            if (loadout == null)
             {
                 if (recordingCategory == null)
-                    loadoutStatus = "Loadout unavailable — retry once equipment can be read";
+                    loadoutStatus = "host.loadout-unavailable";
                 return;
             }
             loadoutStatus = null;
             bool dlc = level.IsDlc
-                || (level.IsPlatforming && MemoryManager.Version == PointerVersion.SteamDLC);
-            string category = loadout.GetCategory(dlc, peashooterOnly: level.IsPlatforming, legacy: MemoryManager.Version == PointerVersion.Steam100);
+                || (level.IsPlatforming && version == PointerVersion.SteamDLC);
+            string category = loadout.GetCategory(dlc, peashooterOnly: level.IsPlatforming, legacy: version == PointerVersion.Steam100);
             if (category == null || (recordingCategory != null && recordingCategory != category))
             {
                 loadoutRejected = true;
-                loadoutStatus = level.IsPlatforming ? "Run excluded — equip only Peashooter, no super or charm"
-                    : dlc ? "Run excluded — equip Lobber/Spread or Charge/Spread, Chalice charm, no super"
-                    : MemoryManager.Version == PointerVersion.Steam100 ? "Run excluded — equip Lobber first, Roundabout second, no super or charm"
-                    : "Run excluded — equip Lobber/Spread, no super or charm";
+                loadoutStatus = level.IsPlatforming ? "host.loadout-follies"
+                    : dlc ? "host.loadout-dlc"
+                    : version == PointerVersion.Steam100 ? "host.loadout-legacy"
+                    : "host.loadout-base";
                 return;
             }
             recordingCategory = category;
         }
 
-        private void ReportAttemptStatus(string status)
-            => StatusChanged?.Invoke(loadoutStatus ?? status);
+        private void ReportAttemptStatus(TrackingStatus status)
+            => StatusChanged?.Invoke(loadoutStatus == null ? status : new(loadoutStatus));
 
         private static string FriendlyScene(string scene)
         {
@@ -441,10 +441,22 @@ namespace CupheadTrainingApp.Services
 
         public sealed class AttemptLoggedEvent
         {
-            public string CategoryKey { get; set; }
-            public string BossName { get; set; }
-            public bool Cleared { get; set; }
-            public double TimeSeconds { get; set; }
+            public string CategoryKey
+            {
+                get; set;
+            }
+            public string BossName
+            {
+                get; set;
+            }
+            public bool Cleared
+            {
+                get; set;
+            }
+            public double TimeSeconds
+            {
+                get; set;
+            }
         }
     }
 }

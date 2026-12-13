@@ -8,7 +8,10 @@ namespace CupheadTrainingApp.Services
     public sealed class RunDatabase : IDisposable
     {
         private readonly SqliteConnection connection;
-        public long Revision { get; private set; }
+        public long Revision
+        {
+            get; private set;
+        }
 
         internal static readonly string DataDirectory = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
@@ -24,13 +27,23 @@ namespace CupheadTrainingApp.Services
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
             connection = new SqliteConnection($"Data Source={path}");
-            connection.Open();
-            EnsureSchema();
+            try
+            {
+                connection.Open();
+                EnsureSchema();
+            }
+            catch
+            {
+                connection.Dispose();
+                throw;
+            }
         }
 
         private void EnsureSchema()
         {
+            using var transaction = connection.BeginTransaction();
             using var cmd = connection.CreateCommand();
+            cmd.Transaction = transaction;
             cmd.CommandText = @"
 CREATE TABLE IF NOT EXISTS attempts (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -50,30 +63,33 @@ CREATE TABLE IF NOT EXISTS death_events (
             cmd.ExecuteNonQuery();
 
             foreach (string categoryTable in new[] { "attempts", "death_events" })
-            using (var columns = connection.CreateCommand())
-            {
-                columns.CommandText = $"PRAGMA table_info({categoryTable});";
-                bool hasCategory = false;
-                using (var reader = columns.ExecuteReader())
-                    while (reader.Read()) hasCategory |= reader.GetString(1) == "category_key";
-                if (!hasCategory)
+                using (var columns = connection.CreateCommand())
                 {
-                    columns.CommandText = $"ALTER TABLE {categoryTable} ADD COLUMN category_key TEXT NULL;";
-                    columns.ExecuteNonQuery();
+                    columns.Transaction = transaction;
+                    columns.CommandText = $"PRAGMA table_info({categoryTable});";
+                    bool hasCategory = false;
+                    using (var reader = columns.ExecuteReader())
+                        while (reader.Read())
+                            hasCategory |= reader.GetString(1) == "category_key";
+                    if (!hasCategory)
+                    {
+                        columns.CommandText = $"ALTER TABLE {categoryTable} ADD COLUMN category_key TEXT NULL;";
+                        columns.ExecuteNonQuery();
+                    }
                 }
-            }
 
             // Preserve deaths from older releases as standalone events. Older
             // rows stored a death total on the run, so their original timestamps
             // are approximate; new events are recorded at the actual death.
             using var migrate = connection.CreateCommand();
+            migrate.Transaction = transaction;
             migrate.CommandText = @"
 WITH RECURSIVE seq(n) AS (
   SELECT 1 UNION ALL SELECT n + 1 FROM seq
   WHERE n < (SELECT COALESCE(MAX(deaths), 0) FROM attempts)
 )
-INSERT INTO death_events (boss_name, scene_id, recorded_at)
-SELECT a.boss_name, a.scene_id, a.recorded_at
+INSERT INTO death_events (boss_name, scene_id, recorded_at, category_key)
+SELECT a.boss_name, a.scene_id, a.recorded_at, a.category_key
 FROM attempts a JOIN seq ON seq.n <= a.deaths
 WHERE a.deaths > 0;
 UPDATE attempts SET deaths = 0 WHERE deaths > 0;";
@@ -82,6 +98,7 @@ UPDATE attempts SET deaths = 0 WHERE deaths > 0;";
             // User-authorized acceptance of pre-loadout history. Persist the tags
             // so every consumer, including older category queries, sees the records.
             using var acceptHistory = connection.CreateCommand();
+            acceptHistory.Transaction = transaction;
             acceptHistory.CommandText = @"UPDATE attempts SET category_key =
 CASE WHEN scene_id IN ('scene_level_old_man', 'scene_level_snow_cult',
 'scene_level_airplane', 'scene_level_flying_cowboy', 'scene_level_rum_runners',
@@ -92,13 +109,16 @@ THEN 'DLC:lobber' ELSE '1-1' END WHERE category_key IS NULL OR category_key = ''
             acceptHistory.CommandText = acceptHistory.CommandText.Replace("UPDATE attempts", "UPDATE death_events");
             acceptHistory.ExecuteNonQuery();
             using var indexes = connection.CreateCommand();
+            indexes.Transaction = transaction;
             indexes.CommandText = @"CREATE INDEX IF NOT EXISTS attempts_category_boss ON attempts(category_key, boss_name, recorded_at, id);
 CREATE INDEX IF NOT EXISTS deaths_category_boss ON death_events(category_key, boss_name, recorded_at, id);";
             indexes.ExecuteNonQuery();
+            transaction.Commit();
         }
 
         public void InsertAttempt(string bossName, string sceneId, bool cleared, double timeSeconds, DateTime recordedAtUtc, string categoryKey = null)
         {
+            ValidateTime(timeSeconds);
             using var cmd = connection.CreateCommand();
             cmd.CommandText = @"
 INSERT INTO attempts (boss_name, scene_id, cleared, time_seconds, deaths, recorded_at, category_key)
@@ -107,58 +127,10 @@ VALUES ($boss, $scene, $cleared, $time, 0, $at, $category);";
             cmd.Parameters.AddWithValue("$scene", sceneId);
             cmd.Parameters.AddWithValue("$cleared", cleared ? 1 : 0);
             cmd.Parameters.AddWithValue("$time", timeSeconds);
-            cmd.Parameters.AddWithValue("$at", recordedAtUtc.ToString("o"));
-            cmd.Parameters.AddWithValue("$category", (object)categoryKey ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$at", recordedAtUtc.ToUniversalTime().ToString("o", System.Globalization.CultureInfo.InvariantCulture));
+            cmd.Parameters.AddWithValue("$category", NormalizeCategory(categoryKey, bossName, sceneId));
             cmd.ExecuteNonQuery();
             Revision++;
-        }
-
-        private const string CategorizedAttempts = @"SELECT id, boss_name, cleared, time_seconds, recorded_at, COALESCE(category_key,
-CASE WHEN scene_id IN ('scene_level_old_man', 'scene_level_snow_cult',
-'scene_level_airplane', 'scene_level_flying_cowboy', 'scene_level_rum_runners',
-'scene_level_saltbaker') OR boss_name IN ('Glumstone The Giant', 'Mortimer Freeze',
-'The Howling Aces', 'Esther Winchester', 'Moonshine Mob', 'Chef Saltbaker')
-THEN 'DLC:lobber' ELSE '1-1' END) AS trusted_category FROM attempts";
-
-        public List<object> GetCategoryBests()
-        {
-            var bests = new List<object>();
-            using var cmd = connection.CreateCommand();
-            // The user explicitly accepts all legacy attempts as trusted.
-            // Untagged DLC history defaults to L/S; explicit C/S tags stay intact.
-            cmd.CommandText = "WITH categorized AS (" + CategorizedAttempts + @")
-SELECT boss_name, trusted_category, MIN(time_seconds) FROM categorized
-WHERE cleared = 1 AND trusted_category IN ('1-1', 'legacy', 'DLC:lobber', 'DLC:charge', 'DLC:shared')
-GROUP BY boss_name, trusted_category;";
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read()) bests.Add(new { bossName = reader.GetString(0), categoryKey = reader.GetString(1), seconds = reader.GetDouble(2) });
-            return bests;
-        }
-
-        public List<object> GetTrainingAverages(int count)
-        {
-            count = Math.Clamp(count, 1, 10000);
-            using var command = connection.CreateCommand();
-            command.CommandText = "WITH categorized AS (" + CategorizedAttempts + @"),
-expanded AS (
-  SELECT id, boss_name, time_seconds, recorded_at, trusted_category AS category FROM categorized
-  WHERE cleared = 1 AND trusted_category IN ('1-1', 'legacy', 'DLC:lobber', 'DLC:charge')
-  UNION ALL
-  SELECT id, boss_name, time_seconds, recorded_at, 'DLC:lobber' FROM categorized WHERE cleared = 1 AND trusted_category = 'DLC:shared'
-  UNION ALL
-  SELECT id, boss_name, time_seconds, recorded_at, 'DLC:charge' FROM categorized WHERE cleared = 1 AND trusted_category = 'DLC:shared'
-), ranked AS (
-  SELECT *, ROW_NUMBER() OVER (PARTITION BY category, boss_name ORDER BY recorded_at DESC, id DESC) AS position FROM expanded
-)
-SELECT boss_name, category, COUNT(*), AVG(time_seconds) FROM ranked
-WHERE position <= $count GROUP BY category, boss_name;";
-            command.Parameters.AddWithValue("$count", count);
-            var rows = new List<object>();
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
-                rows.Add(new { bossName = reader.GetString(0), categoryKey = reader.GetString(1),
-                    samples = reader.GetInt32(2), seconds = reader.GetInt32(2) == count ? (double?)reader.GetDouble(3) : null });
-            return rows;
         }
 
         public void InsertDeath(string bossName, string sceneId, DateTime recordedAtUtc, string categoryKey = null)
@@ -169,8 +141,8 @@ INSERT INTO death_events (boss_name, scene_id, recorded_at, category_key)
 VALUES ($boss, $scene, $at, $category);";
             cmd.Parameters.AddWithValue("$boss", bossName);
             cmd.Parameters.AddWithValue("$scene", sceneId);
-            cmd.Parameters.AddWithValue("$at", recordedAtUtc.ToString("o"));
-            cmd.Parameters.AddWithValue("$category", (object)categoryKey ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$at", recordedAtUtc.ToUniversalTime().ToString("o", System.Globalization.CultureInfo.InvariantCulture));
+            cmd.Parameters.AddWithValue("$category", NormalizeCategory(categoryKey, bossName, sceneId));
             cmd.ExecuteNonQuery();
             Revision++;
         }
@@ -203,7 +175,9 @@ FROM activity GROUP BY boss_name;";
             while (reader.Read())
                 result.Add(reader.GetString(0), new BossStats
                 {
-                    Attempts = reader.GetInt32(1), Clears = reader.GetInt32(2), Deaths = reader.GetInt32(3),
+                    Attempts = reader.GetInt32(1),
+                    Clears = reader.GetInt32(2),
+                    Deaths = reader.GetInt32(3),
                     BestClearSeconds = reader.IsDBNull(4) ? null : reader.GetDouble(4),
                     TotalPlaytimeSeconds = reader.GetDouble(5)
                 });
@@ -238,8 +212,10 @@ SELECT id, kind, boss_name, cleared, time_seconds, recorded_at, category_key FRO
             while (reader.Read())
                 rows.Add(new ActivityRow
                 {
-                    Id = reader.GetInt64(0), IsDeath = reader.GetInt32(1) == 1,
-                    BossName = reader.GetString(2), Cleared = reader.GetInt32(3) == 1,
+                    Id = reader.GetInt64(0),
+                    IsDeath = reader.GetInt32(1) == 1,
+                    BossName = reader.GetString(2),
+                    Cleared = reader.GetInt32(3) == 1,
                     TimeSeconds = reader.GetDouble(4),
                     RecordedAtUtc = DateTime.Parse(reader.GetString(5), null, System.Globalization.DateTimeStyles.RoundtripKind),
                     CategoryKey = reader.IsDBNull(6) ? null : reader.GetString(6)
@@ -254,31 +230,14 @@ SELECT id, kind, boss_name, cleared, time_seconds, recorded_at, category_key FRO
             return Convert.ToDouble(cmd.ExecuteScalar());
         }
 
-        internal IEnumerable<(string Boss, bool IsDeath, double? ClearSeconds)> ReadOverallOutcomes(string categoryKey)
-        {
-            using var cmd = connection.CreateCommand();
-            cmd.CommandText = @"
-SELECT boss_name, kind, clear_seconds FROM (
-  SELECT id, boss_name, 0 AS kind, CASE WHEN cleared = 1 AND time_seconds > 0 THEN time_seconds END AS clear_seconds, recorded_at
-  FROM attempts WHERE category_key = $category OR ($category LIKE 'DLC:%' AND category_key = 'DLC:shared')
-  UNION ALL
-  SELECT id, boss_name, 1, NULL, recorded_at
-  FROM death_events WHERE category_key = $category OR ($category LIKE 'DLC:%' AND category_key = 'DLC:shared')
-)
-ORDER BY recorded_at, kind, id;";
-            cmd.Parameters.AddWithValue("$category", categoryKey);
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read())
-                yield return (reader.GetString(0), reader.GetInt32(1) == 1, reader.IsDBNull(2) ? null : reader.GetDouble(2));
-        }
-
         public bool DeleteAttempt(long id)
         {
             using var cmd = connection.CreateCommand();
             cmd.CommandText = "DELETE FROM attempts WHERE id = $id;";
             cmd.Parameters.AddWithValue("$id", id);
             bool changed = cmd.ExecuteNonQuery() > 0;
-            if (changed) Revision++;
+            if (changed)
+                Revision++;
             return changed;
         }
 
@@ -288,15 +247,21 @@ ORDER BY recorded_at, kind, id;";
             cmd.CommandText = "DELETE FROM death_events WHERE id = $id;";
             cmd.Parameters.AddWithValue("$id", id);
             bool changed = cmd.ExecuteNonQuery() > 0;
-            if (changed) Revision++;
+            if (changed)
+                Revision++;
             return changed;
         }
 
         public void ClearAttempts()
         {
+            using var transaction = connection.BeginTransaction();
             using var cmd = connection.CreateCommand();
+            cmd.Transaction = transaction;
             cmd.CommandText = "DELETE FROM attempts; DELETE FROM death_events;";
-            if (cmd.ExecuteNonQuery() > 0) Revision++;
+            bool changed = cmd.ExecuteNonQuery() > 0;
+            transaction.Commit();
+            if (changed)
+                Revision++;
         }
 
         public BackupPayload ExportBackup()
@@ -309,8 +274,13 @@ ORDER BY recorded_at, kind, id;";
                 while (reader.Read())
                     payload.Attempts.Add(new BackupAttempt
                     {
-                        Id = reader.GetInt64(0), BossName = reader.GetString(1), SceneId = reader.GetString(2),
-                        Cleared = reader.GetInt32(3) == 1, TimeSeconds = reader.GetDouble(4), Deaths = reader.GetInt32(5), RecordedAt = reader.GetString(6),
+                        Id = reader.GetInt64(0),
+                        BossName = reader.GetString(1),
+                        SceneId = reader.GetString(2),
+                        Cleared = reader.GetInt32(3) == 1,
+                        TimeSeconds = reader.GetDouble(4),
+                        Deaths = reader.GetInt32(5),
+                        RecordedAt = reader.GetString(6),
                         CategoryKey = reader.IsDBNull(7) ? null : reader.GetString(7)
                     });
             }
@@ -321,11 +291,17 @@ ORDER BY recorded_at, kind, id;";
                 while (reader.Read())
                     payload.Deaths.Add(new BackupDeath
                     {
-                        Id = reader.GetInt64(0), BossName = reader.GetString(1), SceneId = reader.GetString(2), RecordedAt = reader.GetString(3), CategoryKey = reader.IsDBNull(4) ? null : reader.GetString(4)
+                        Id = reader.GetInt64(0),
+                        BossName = reader.GetString(1),
+                        SceneId = reader.GetString(2),
+                        RecordedAt = reader.GetString(3),
+                        CategoryKey = reader.IsDBNull(4) ? null : reader.GetString(4)
                     });
             }
             return payload;
         }
+
+        private readonly record struct DeathImport(string Boss, string Scene, string At, string Category);
 
         // Import is additive and deduplicates exact matches so existing history is preserved.
         public void ImportBackup(BackupPayload payload)
@@ -337,52 +313,97 @@ ORDER BY recorded_at, kind, id;";
             using var attemptCommand = connection.CreateCommand();
             attemptCommand.Transaction = transaction;
             attemptCommand.CommandText = @"INSERT INTO attempts (boss_name, scene_id, cleared, time_seconds, deaths, recorded_at, category_key)
-SELECT $boss, $scene, $cleared, $time, $deaths, $at, $category
-WHERE NOT EXISTS (SELECT 1 FROM attempts WHERE boss_name = $boss AND scene_id = $scene AND cleared = $cleared AND time_seconds = $time AND deaths = $deaths AND recorded_at = $at AND COALESCE(category_key, '') = COALESCE($category, ''));";
+SELECT $boss, $scene, $cleared, $time, 0, $at, $category
+WHERE NOT EXISTS (SELECT 1 FROM attempts WHERE boss_name = $boss AND scene_id = $scene AND cleared = $cleared AND time_seconds = $time AND recorded_at = $at AND COALESCE(category_key, '') = COALESCE($category, ''));";
             foreach (var name in new[] { "$boss", "$scene", "$at", "$category" })
                 attemptCommand.Parameters.Add(name, SqliteType.Text);
             attemptCommand.Parameters.Add("$cleared", SqliteType.Integer);
             attemptCommand.Parameters.Add("$time", SqliteType.Real);
-            attemptCommand.Parameters.Add("$deaths", SqliteType.Integer);
             attemptCommand.Prepare();
 
             using var deathCommand = connection.CreateCommand();
             deathCommand.Transaction = transaction;
-            deathCommand.CommandText = @"INSERT INTO death_events (boss_name, scene_id, recorded_at, category_key)
-SELECT $boss, $scene, $at, $category
-WHERE NOT EXISTS (SELECT 1 FROM death_events WHERE boss_name = $boss AND scene_id = $scene AND recorded_at = $at AND COALESCE(category_key,'') = COALESCE($category,''));";
+            deathCommand.CommandText = @"WITH RECURSIVE missing(n) AS (
+SELECT (SELECT COUNT(*) FROM death_events WHERE boss_name = $boss AND scene_id = $scene AND recorded_at = $at AND category_key = $category) + 1
+UNION ALL SELECT n + 1 FROM missing WHERE n < $count
+)
+INSERT INTO death_events (boss_name, scene_id, recorded_at, category_key)
+SELECT $boss, $scene, $at, $category FROM missing WHERE n <= $count;";
             foreach (var name in new[] { "$boss", "$scene", "$at", "$category" })
                 deathCommand.Parameters.Add(name, SqliteType.Text);
+            deathCommand.Parameters.Add("$count", SqliteType.Integer);
             deathCommand.Prepare();
             int inserted = 0;
+            var deaths = new Dictionary<DeathImport, int>();
+            var legacyAttempts = new HashSet<(string Boss, string Scene, bool Cleared, double Time, string At, string Category)>();
 
             foreach (var attempt in payload.Attempts)
             {
-                if (attempt == null || string.IsNullOrWhiteSpace(attempt.BossName) || attempt.RecordedAt == null || attempt.TimeSeconds < 0)
+                if (attempt == null || string.IsNullOrWhiteSpace(attempt.BossName) || attempt.RecordedAt == null || !double.IsFinite(attempt.TimeSeconds) || attempt.TimeSeconds < 0 || attempt.Deaths < 0)
                     throw new ArgumentException("Backup contains an invalid attempt record.", nameof(payload));
+                ValidateTime(attempt.TimeSeconds);
                 var cmd = attemptCommand;
                 cmd.Parameters["$boss"].Value = attempt.BossName;
                 cmd.Parameters["$scene"].Value = attempt.SceneId ?? string.Empty;
                 cmd.Parameters["$cleared"].Value = attempt.Cleared ? 1 : 0;
                 cmd.Parameters["$time"].Value = attempt.TimeSeconds;
-                cmd.Parameters["$deaths"].Value = attempt.Deaths;
-                cmd.Parameters["$at"].Value = attempt.RecordedAt;
-                cmd.Parameters["$category"].Value = (object)attempt.CategoryKey ?? DBNull.Value;
+                cmd.Parameters["$at"].Value = NormalizeTimestamp(attempt.RecordedAt);
+                cmd.Parameters["$category"].Value = NormalizeCategory(attempt.CategoryKey, attempt.BossName, attempt.SceneId);
                 inserted += cmd.ExecuteNonQuery();
+                if (attempt.Deaths > 0)
+                {
+                    var key = new DeathImport(attempt.BossName, attempt.SceneId ?? string.Empty,
+                        (string)cmd.Parameters["$at"].Value, (string)cmd.Parameters["$category"].Value);
+                    if (legacyAttempts.Add((key.Boss, key.Scene, attempt.Cleared, attempt.TimeSeconds, key.At, key.Category)))
+                        deaths[key] = checked(deaths.GetValueOrDefault(key) + attempt.Deaths);
+                }
             }
             foreach (var death in payload.Deaths)
             {
                 if (death == null || string.IsNullOrWhiteSpace(death.BossName) || death.RecordedAt == null)
                     throw new ArgumentException("Backup contains an invalid death record.", nameof(payload));
-                var cmd = deathCommand;
-                cmd.Parameters["$boss"].Value = death.BossName;
-                cmd.Parameters["$scene"].Value = death.SceneId ?? string.Empty;
-                cmd.Parameters["$at"].Value = death.RecordedAt;
-                cmd.Parameters["$category"].Value = (object)death.CategoryKey ?? DBNull.Value;
-                inserted += cmd.ExecuteNonQuery();
+                var key = new DeathImport(death.BossName, death.SceneId ?? string.Empty,
+                    NormalizeTimestamp(death.RecordedAt), NormalizeCategory(death.CategoryKey, death.BossName, death.SceneId));
+                deaths[key] = checked(deaths.GetValueOrDefault(key) + 1);
+            }
+            foreach (var (death, count) in deaths)
+            {
+                deathCommand.Parameters["$boss"].Value = death.Boss;
+                deathCommand.Parameters["$scene"].Value = death.Scene;
+                deathCommand.Parameters["$at"].Value = death.At;
+                deathCommand.Parameters["$category"].Value = death.Category;
+                deathCommand.Parameters["$count"].Value = count;
+                inserted += deathCommand.ExecuteNonQuery();
             }
             transaction.Commit();
-            if (inserted > 0) Revision++;
+            if (inserted > 0)
+                Revision++;
+        }
+
+        private static void ValidateTime(double seconds)
+        {
+            if (!double.IsFinite(seconds) || seconds < 0 || seconds > TimeSpan.MaxValue.TotalSeconds - 1)
+                throw new ArgumentOutOfRangeException(nameof(seconds), "Time must be finite and nonnegative.");
+        }
+
+        private static string NormalizeTimestamp(string value)
+        {
+            if (!DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal, out var timestamp))
+                throw new ArgumentException("Backup contains an invalid timestamp.");
+            return timestamp.UtcDateTime.ToString("o", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private static string NormalizeCategory(string category, string boss, string scene)
+        {
+            if (!string.IsNullOrEmpty(category))
+            {
+                if (category is not ("1-1" or "legacy" or "DLC:lobber" or "DLC:charge" or "DLC:shared"))
+                    throw new ArgumentException("Backup contains an unknown category.");
+                return category;
+            }
+            bool dlc = Training.TrainingLevels.DlcBosses.Any(level => level.Name == boss || level.SceneIds.Contains(scene));
+            return dlc ? "DLC:lobber" : "1-1";
         }
 
         public void Dispose()
@@ -392,22 +413,58 @@ WHERE NOT EXISTS (SELECT 1 FROM death_events WHERE boss_name = $boss AND scene_i
 
         public sealed class ActivityRow
         {
-            public string CategoryKey { get; set; }
-            public long Id { get; set; }
-            public bool IsDeath { get; set; }
-            public string BossName { get; set; }
-            public bool Cleared { get; set; }
-            public double TimeSeconds { get; set; }
-            public DateTime RecordedAtUtc { get; set; }
+            public string CategoryKey
+            {
+                get; set;
+            }
+            public long Id
+            {
+                get; set;
+            }
+            public bool IsDeath
+            {
+                get; set;
+            }
+            public string BossName
+            {
+                get; set;
+            }
+            public bool Cleared
+            {
+                get; set;
+            }
+            public double TimeSeconds
+            {
+                get; set;
+            }
+            public DateTime RecordedAtUtc
+            {
+                get; set;
+            }
         }
 
         public sealed class BossStats
         {
-            public int Attempts { get; set; }
-            public int Clears { get; set; }
-            public int Deaths { get; set; }
-            public double? BestClearSeconds { get; set; }
-            public double TotalPlaytimeSeconds { get; set; }
+            public int Attempts
+            {
+                get; set;
+            }
+            public int Clears
+            {
+                get; set;
+            }
+            public int Deaths
+            {
+                get; set;
+            }
+            public double? BestClearSeconds
+            {
+                get; set;
+            }
+            public double TotalPlaytimeSeconds
+            {
+                get; set;
+            }
         }
 
         public sealed class BackupPayload
@@ -418,23 +475,62 @@ WHERE NOT EXISTS (SELECT 1 FROM death_events WHERE boss_name = $boss AND scene_i
 
         public sealed class BackupAttempt
         {
-            public string CategoryKey { get; set; }
-            public long Id { get; set; }
-            public string BossName { get; set; }
-            public string SceneId { get; set; }
-            public bool Cleared { get; set; }
-            public double TimeSeconds { get; set; }
-            public int Deaths { get; set; }
-            public string RecordedAt { get; set; }
+            public string CategoryKey
+            {
+                get; set;
+            }
+            public long Id
+            {
+                get; set;
+            }
+            public string BossName
+            {
+                get; set;
+            }
+            public string SceneId
+            {
+                get; set;
+            }
+            public bool Cleared
+            {
+                get; set;
+            }
+            public double TimeSeconds
+            {
+                get; set;
+            }
+            public int Deaths
+            {
+                get; set;
+            }
+            public string RecordedAt
+            {
+                get; set;
+            }
         }
 
         public sealed class BackupDeath
         {
-            public string CategoryKey { get; set; }
-            public long Id { get; set; }
-            public string BossName { get; set; }
-            public string SceneId { get; set; }
-            public string RecordedAt { get; set; }
+            public string CategoryKey
+            {
+                get; set;
+            }
+            public long Id
+            {
+                get; set;
+            }
+            public string BossName
+            {
+                get; set;
+            }
+            public string SceneId
+            {
+                get; set;
+            }
+            public string RecordedAt
+            {
+                get; set;
+            }
         }
     }
 }

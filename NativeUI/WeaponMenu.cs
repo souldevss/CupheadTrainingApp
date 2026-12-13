@@ -34,7 +34,8 @@ internal sealed partial class NativeForm
 
     void StartWeaponMenu(bool show)
     {
-        if (show == d.Category.StartsWith("DLC")) return;
+        if (show == d.Category.StartsWith("DLC"))
+            return;
         weaponFrom = WeaponMenuAmount();
         weaponTarget = show;
         weaponStarted = Clock;
@@ -44,19 +45,20 @@ internal sealed partial class NativeForm
 
     void LayoutWeaponMenu(float center)
     {
-        if (page is not ("training" or "log" or "table" or "fun")) return;
+        if (page is not ("training" or "log" or "table" or "fun"))
+            return;
         weaponMenuBounds = new RectangleF(center + 95, 17 - scroll.Value / zoom, 64, 29);
-        if (!d.Category.StartsWith("DLC")) return;
+        if (!d.Category.StartsWith("DLC"))
+            return;
         for (int i = 0; i < 2; i++)
         {
             bool charge = i == 1;
-            if (d.Category == (charge ? "DLC:charge" : "DLC:lobber")) continue;
+            if (d.Category == (charge ? "DLC:charge" : "DLC:lobber"))
+                continue;
             var hit = new RectangleF(center + 95 + 34 * i, 17, 30, 29);
             Hit(hit, () =>
             {
-                d.Category = charge ? "DLC:charge" : "DLC:lobber";
-                graphIdentity = null;
-                RefreshStats();
+                ChangeCategory(charge ? "DLC:charge" : "DLC:lobber");
             });
         }
     }
@@ -64,7 +66,8 @@ internal sealed partial class NativeForm
     void PaintWeaponMenu(Graphics g)
     {
         float amount = WeaponMenuAmount();
-        if (weaponMenuBounds.IsEmpty || amount <= 0) return;
+        if (weaponMenuBounds.IsEmpty || amount <= 0)
+            return;
         var state = g.Save();
         g.SetClip(weaponMenuBounds, CombineMode.Intersect);
         for (int i = 0; i < 2; i++)
@@ -79,7 +82,7 @@ internal sealed partial class NativeForm
                 using var border = new Pen(Color.White, 2);
                 g.DrawRectangle(border, box.X + 1, box.Y + 1, 28, 27);
             }
-            ImageAt(g, charge ? "assets/icons/charge.png" : "assets/icons/lobber.png", new RectangleF(box.X+3.5f, box.Y+3, 23, 23));
+            ImageAt(g, charge ? "Assets/icons/charge.png" : "Assets/icons/lobber.png", new RectangleF(box.X + 3.5f, box.Y + 3, 23, 23));
         }
         g.Restore(state);
         MarkDirectOverlay(weaponMenuBounds);

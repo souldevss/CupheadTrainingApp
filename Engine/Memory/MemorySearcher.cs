@@ -15,13 +15,9 @@ namespace CupheadMusicPlayer.Engine.Memory
             return (info.State & 0x1000) != 0 && (info.Protect & 0x100) == 0;
         };
 
-        // Parsed signatures are immutable after construction, so they can be
-        // shared (single instance per finder, but cached across calls to avoid
-        // re-parsing the hex pattern and rebuilding the offset table on every
-        // verification poll).
-        private static readonly Dictionary<string, byte[]> PatternCache = new Dictionary<string, byte[]>();
-        private static readonly Dictionary<string, bool[]> MaskCache = new Dictionary<string, bool[]>();
-        private static readonly Dictionary<string, int[]> OffsetsCache = new Dictionary<string, int[]>();
+        // Keep each immutable pattern, wildcard mask and skip table together.
+        private sealed record Signature(byte[] Pattern, bool[] Mask, int[] Offsets);
+        private static readonly Dictionary<string, Signature> Signatures = new(StringComparer.Ordinal);
 
         public int ReadMemory(Process process, int index, int startIndex, out int bytesRead)
         {
@@ -55,7 +51,8 @@ namespace CupheadMusicPlayer.Engine.Memory
                     if (result != int.MinValue)
                         return IntPtr.Add(info.BaseAddress, result + previousIndex);
 
-                    if (index > 0) index -= pattern.Length - 1;
+                    if (index > 0)
+                        index -= pattern.Length - 1;
                 } while (index > 0);
             }
             return IntPtr.Zero;
@@ -63,17 +60,19 @@ namespace CupheadMusicPlayer.Engine.Memory
 
         public bool VerifySignature(Process process, IntPtr pointer, string signature)
         {
-            if (pointer == IntPtr.Zero) return false;
+            if (pointer == IntPtr.Zero)
+                return false;
             GetSignature(signature, out byte[] pattern, out bool[] mask, out int[] offsets);
 
             MemInfo memInfoStart = default(MemInfo);
             if (WinAPI.VirtualQueryEx(process.Handle, pointer, out memInfoStart, Marshal.SizeOf(memInfoStart)) == 0 ||
-                WinAPI.VirtualQueryEx(process.Handle, IntPtr.Add(pointer, pattern.Length), out MemInfo memInfoEnd, Marshal.SizeOf(memInfoStart)) == 0 ||
+                WinAPI.VirtualQueryEx(process.Handle, IntPtr.Add(pointer, pattern.Length - 1), out MemInfo memInfoEnd, Marshal.SizeOf(memInfoStart)) == 0 ||
                 memInfoStart.BaseAddress != memInfoEnd.BaseAddress || !MemoryFilter(memInfoStart))
                 return false;
 
             byte[] buff = new byte[pattern.Length];
-            WinAPI.ReadProcessMemory(process.Handle, pointer, buff, buff.Length, out _);
+            if (!WinAPI.ReadProcessMemory(process.Handle, pointer, buff, buff.Length, out int bytesRead) || bytesRead != buff.Length)
+                return false;
             return ScanMemory(buff, buff.Length, pattern, mask, offsets) == 0;
         }
 
@@ -85,7 +84,8 @@ namespace CupheadMusicPlayer.Engine.Memory
             {
                 MemInfo memInfo = default(MemInfo);
                 int dump = WinAPI.VirtualQueryEx(pHandle, current, out memInfo, Marshal.SizeOf(memInfo));
-                if (dump == 0) break;
+                if (dump == 0)
+                    break;
 
                 long regionSize = (long)memInfo.RegionSize;
                 if (regionSize <= 0 || (int)regionSize != regionSize)
@@ -98,7 +98,8 @@ namespace CupheadMusicPlayer.Engine.Memory
                     break;
                 }
 
-                if (MemoryFilter(memInfo)) memoryInfo.Add(memInfo);
+                if (MemoryFilter(memInfo))
+                    memoryInfo.Add(memInfo);
 
                 current = IntPtr.Add(memInfo.BaseAddress, (int)regionSize);
             }
@@ -112,7 +113,8 @@ namespace CupheadMusicPlayer.Engine.Memory
             {
                 for (int i = end; data[current + i] == search[i] || mask[i]; i--)
                 {
-                    if (i == 0) return current;
+                    if (i == 0)
+                        return current;
                 }
                 int offset = offsets[data[current + end]];
                 current += offset;
@@ -127,43 +129,43 @@ namespace CupheadMusicPlayer.Engine.Memory
             int end = search.Length - 1;
             for (int i = 0; i < end; i++)
             {
-                if (!mask[i]) offsets[search[i]] = end - i;
-                else unknown = end - i;
+                if (!mask[i])
+                    offsets[search[i]] = end - i;
+                else
+                    unknown = end - i;
             }
-            if (unknown == 0) unknown = search.Length;
+            if (unknown == 0)
+                unknown = search.Length;
             for (int i = 0; i < 256; i++)
             {
                 int offset = offsets[i];
-                if (unknown < offset || offset == 0) offsets[i] = unknown;
+                if (unknown < offset || offset == 0)
+                    offsets[i] = unknown;
             }
             return offsets;
         }
 
         private void GetSignature(string searchString, out byte[] pattern, out bool[] mask, out int[] offsets)
         {
-            byte[] p;
-            bool[] m;
-            lock (PatternCache)
+            lock (Signatures)
             {
-                if (!PatternCache.TryGetValue(searchString, out p))
+                if (!Signatures.TryGetValue(searchString, out var parsed))
                 {
-                    p = BuildPattern(searchString, out m);
-                    PatternCache[searchString] = p;
-                    MaskCache[searchString] = m;
-                    OffsetsCache[searchString] = GetCharacterOffsets(p, m);
+                    var bytes = BuildPattern(searchString, out var wildcards);
+                    parsed = new(bytes, wildcards, GetCharacterOffsets(bytes, wildcards));
+                    Signatures.Add(searchString, parsed);
                 }
-                else
-                {
-                    m = MaskCache[searchString];
-                }
-                offsets = OffsetsCache[searchString];
+                pattern = parsed.Pattern;
+                mask = parsed.Mask;
+                offsets = parsed.Offsets;
             }
-            pattern = p;
-            mask = m;
         }
 
         private static byte[] BuildPattern(string searchString, out bool[] mask)
         {
+            if (string.IsNullOrEmpty(searchString) || searchString.Length % 2 != 0 ||
+                searchString.Any(c => !Uri.IsHexDigit(c) && c != '?'))
+                throw new ArgumentException("Signature must contain hexadecimal byte pairs or wildcards.", nameof(searchString));
             int length = searchString.Length >> 1;
             byte[] pattern = new byte[length];
             mask = new bool[length];
@@ -178,8 +180,10 @@ namespace CupheadMusicPlayer.Engine.Memory
                     mask[j] = true;
                     pattern[j] = 0;
                 }
-                if ((i & 1) == 1) j++;
-                else pattern[j] <<= 4;
+                if ((i & 1) == 1)
+                    j++;
+                else
+                    pattern[j] <<= 4;
             }
             return pattern;
         }

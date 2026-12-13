@@ -4,7 +4,8 @@ internal sealed partial class NativeForm
 {
     void ComparisonGraph(Graphics g, float x, float y, float w)
     {
-        var rows = d.Bosses.Select(boss => {
+        var rows = d.Bosses.Select(boss =>
+        {
             var name = Design.S(boss, "name");
             return (Name: name, Color: Design.C(Design.S(boss, "background")), Stats: Stat(name));
         }).ToArray();

@@ -8,17 +8,18 @@ namespace CupheadMusicPlayer.Engine.Memory
         private int lastID;
         private DateTime lastTry;
         private IFindPointer currentFinder;
-        public IntPtr Pointer { get; private set; }
-        public IFindPointer[] Finders { get; private set; }
-        public string AsmName { get; private set; }
-
-        public PointerVersion Version => (currentFinder?.Version).GetValueOrDefault(PointerVersion.Steam115);
-
-        public ProgramPointer(params IFindPointer[] finders) : this(string.Empty, finders) { }
-
-        public ProgramPointer(string asmName, params IFindPointer[] finders)
+        public IntPtr Pointer
         {
-            AsmName = asmName;
+            get; private set;
+        }
+        public IFindPointer[] Finders
+        {
+            get; private set;
+        }
+        public PointerVersion Version => currentFinder?.Version ?? PointerVersion.Unknown;
+
+        public ProgramPointer(params IFindPointer[] finders)
+        {
             Finders = finders;
             lastID = -1;
             lastTry = DateTime.MinValue;
@@ -36,38 +37,21 @@ namespace CupheadMusicPlayer.Engine.Memory
             return program.ReadString(Pointer, offsets);
         }
 
-        public byte[] ReadBytes(Process program, int length, params int[] offsets)
-        {
-            GetPointer(program);
-            return program.Read(Pointer, length, offsets);
-        }
-
-        public void Write<T>(Process program, T value, params int[] offsets) where T : unmanaged
-        {
-            GetPointer(program);
-            program.Write<T>(Pointer, value, offsets);
-        }
-
-        public void Write(Process program, byte[] value, params int[] offsets)
-        {
-            GetPointer(program);
-            program.Write(Pointer, value, offsets);
-        }
-
-        public void ClearPointer() => Pointer = IntPtr.Zero;
-
         public IntPtr GetPointer(Process program)
         {
             if (program == null)
             {
                 Pointer = IntPtr.Zero;
                 lastID = -1;
+                currentFinder = null;
                 return Pointer;
             }
             else if (program.Id != lastID)
             {
                 Pointer = IntPtr.Zero;
                 lastID = program.Id;
+                currentFinder = null;
+                lastTry = DateTime.MinValue;
             }
             else if (Pointer != IntPtr.Zero)
             {
@@ -85,7 +69,7 @@ namespace CupheadMusicPlayer.Engine.Memory
                     IFindPointer finder = Finders[i];
                     try
                     {
-                        Pointer = finder.FindPointer(program, AsmName);
+                        Pointer = finder.FindPointer(program);
                         if (Pointer != IntPtr.Zero || finder.FoundBaseAddress())
                         {
                             currentFinder = finder;
@@ -112,12 +96,5 @@ namespace CupheadMusicPlayer.Engine.Memory
             return pointer;
         }
 
-        public static Tuple<IntPtr, IntPtr> GetAddressRange(Process program, string asmName)
-        {
-            Module64 module = program.Module64(asmName);
-            if (module != null)
-                return new Tuple<IntPtr, IntPtr>(module.BaseAddress, IntPtr.Add(module.BaseAddress, module.MemorySize));
-            return new Tuple<IntPtr, IntPtr>(IntPtr.Zero, IntPtr.Zero);
-        }
     }
 }

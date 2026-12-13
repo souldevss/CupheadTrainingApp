@@ -1,56 +1,79 @@
 # Cuphead Training App
 
-Practice tracker for Cuphead speedruns on Windows. Records clears, deaths, and playtime automatically, with graphs to followz progress.
+A Windows practice tracker for Cuphead speedruns. It records clears, deaths and playtime, then compares your times with rank targets.
 
-**[Download v1.6.0](https://github.com/souldevss/CupheadTrainingApp/releases/tag/v1.6.0)** · [Release notes](release-notes/v1.6.0.md) · [Web training table](https://souldevss.github.io/CupheadTrainingTable/)
+[Download v1.6.1](https://github.com/souldevss/CupheadTrainingApp/releases/tag/v1.6.1) · [Release notes](release-notes/v1.6.1.md) · [Web training table](https://souldevss.github.io/CupheadTrainingTable/)
 
 > [!CAUTION]
-> **Windows may block the app.**
-> Releases are unsigned. SmartScreen can show an unknown-publisher warning, and Smart App Control can block the executable or its DLLs. This project does not currently have a trusted signing certificate.
+> Releases are unsigned. Windows SmartScreen or Smart App Control can block the executable or its DLLs.
 
 > [!WARNING]
-> **This project is fully vibe-coded with AI assistance.** Expect bugs.
+> This project was built with AI assistance. Bugs remain.
 
 ## Install
 
-1. Download `CupheadTrainingApp-1.6.0-win-x64.zip` from the release page.
-2. Extract the **whole ZIP** and open `CupheadTrainingApp.exe`.
-3. Launch Cuphead. The watcher status shows when the app connects.
+1. Download `CupheadTrainingApp-1.6.1-win-x64.zip`.
+2. Extract the entire ZIP and open `CupheadTrainingApp.exe`.
+3. Start Cuphead. The status bar shows when the tracker connects.
 
-Requires 64-bit Windows. **.NET is included; WebView2 is no longer required.** Starting with v1.5.0, the standard app uses the native C# interface. The app checks for updates on startup; use **Check for updates** at the top left to review and install a release.
+The download includes .NET and requires 64-bit Windows. The app uses Windows Forms, GDI+ and Direct2D. It checks for updates at startup. Use Check for updates at the top left to check manually.
 
-## Inside the app
+## Pages
 
 | Page | What it does |
 | --- | --- |
-| Training | Compare your PB or a chosen number of recent clears with rank targets. |
-| Attempt Log | Boss cards, clear/death history, playtime, averages, and interactive progress graphs. Overall Progress includes a Boss comparison comparison. |
-| Time Table | Rank targets and reference videos. |
-| Backups | Import or export your data. A local backup refreshes every 10 minutes. |
-| How it Works | Rank explanations and the distribution curve. |
-| King Dice | Spin the boss wheel or play the piano with your keyboard or mouse. |
+| Training | Compare your personal best or the average of recent clears with rank targets. |
+| Attempt log | View clears, deaths, playtime, averages and graphs. Open a boss or compare bosses in Overall progress. |
+| Time table | Compare your personal best or recent clear average with rank targets. A dark capsule with white text marks your current rank in each row. The rank also appears beside the level name. Click a visible WR time to open its reference video. |
+| Backups | Export history and settings, or import a backup to merge records. |
+| How it works | Read the rank rules and inspect the rank curve. |
+| King Dice | Spin the boss wheel or play the piano. |
 
-Supports **Legacy (1.0)**, **1.1+**, and **DLC**, with separate DLC Lobber/Spread and Charge/Spread histories. Legacy uses Lobber/Roundabout; 1.1+ uses Lobber/Spread. Forest Follies uses Peashooter, and Mausoleum has no equipment restriction.
+The piano uses Q through P for white keys and the intervening number keys for black keys. Z and X change the octave. You can also use the octave buttons or hold the left mouse button and slide across notes.
 
-## Data
+Training and Time table share the PB or recent-average selection. Rank markers also appear in Total times. Both pages hide the Residual row but include residual in Sum of best.
 
-History stays in `%LocalAppData%\CupheadTrainingLog\training.db`. Automatic backups are in `%LocalAppData%\CupheadTrainingLog\Backups\cuphead-training-auto-backup.json`; interface settings are in the adjacent `WebView2` folder.
+## Recording rules
 
-The automatic backup keeps one snapshot. Use **Backups → Export** to keep another copy or move your data to another PC. Importing merges history and skips duplicates.
+History is separate for Legacy, 1.1+, DLC Lobber/Spread and DLC Charge/Spread.
 
-The native app keeps the same history location. On its first launch, it also saves `Backups\training-before-native-v1.5.0.db` as a safety copy. History from the earlier **native test build** stays in its separate test folder; export it there and import it through Backups if you want to merge it.
+- Legacy requires Lobber in the first slot and Roundabout in the second, with no super or charm.
+- 1.1+ requires Lobber and Spread, with no super or charm.
+- DLC bosses require Lobber or Charge with Spread, the Chalice charm and no super.
+- Forest Follies requires only Peashooter, with no super or charm. Mausoleum has no equipment restriction.
 
-## Build
+The tracker waits when it cannot identify the game version. Equipment that violates the rules excludes the attempt. DLC Forest Follies and Mausoleum records appear in both DLC weapon categories.
 
-Install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), then run from the folder containing `CupheadTrainingApp.csproj`:
+## History and backups
+
+History is stored at `%LocalAppData%\CupheadTrainingLog\training.db`. Interface settings are stored at `%LocalAppData%\CupheadTrainingLog\preferences.json`.
+
+The automatic backup is `Backups\cuphead-training-auto-backup.json` under that directory. It refreshes at startup and every 10 minutes, replacing the previous snapshot. Use Backups, then Export all data to keep another copy or move your data to another PC.
+
+Imports merge history and restore settings from the backup. Reimporting a backup skips matching records. Invalid records roll back the history import. Deleting all history requires a successful backup export and confirmation.
+
+Before the first native launch changes an existing database, the app saves `Backups\training-before-native-v1.5.0.db`. Earlier native test builds used a separate history folder. Export from that build and import into the regular app to transfer its records.
+
+## Build and verify
+
+Install the .NET 8 SDK, then run these commands from the project root:
 
 ```powershell
 dotnet build .\CupheadTrainingApp.csproj -c Release
+.\scripts\Verify.ps1
 dotnet run --project .\CupheadTrainingApp.csproj -c Release
 ```
 
-For a ZIP with .NET included, run `powershell -ExecutionPolicy Bypass -File .\scripts\Publish.ps1 -Version 1.6.0`. The ZIP and SHA-256 checksum appear in `artifacts/`. Releases are built automatically when a version tag is pushed with matching notes in `release-notes/`.
+Verification uses temporary history. It checks tracking transitions, database imports and migrations, memory reads, piano controls, graph calculations and rendering. It also checks translations and local documentation links. It does not connect to Cuphead or change production history.
 
-**To do:** Balance DLC times.
+To create a ZIP with .NET included:
 
-Built with C#, Windows Forms, SQLite, GDI+ and Direct2D. [Native UI and checks](NativeUI/README.md) · [Previous WebView renderer](LegacyWebView/README.md). Based on [Cuphead Training Table](https://github.com/souldevss/CupheadTrainingTable). See [third-party credits](THIRD-PARTY-NOTICES.md).
+```powershell
+.\scripts\Publish.ps1 -Version 1.6.1
+```
+
+The ZIP and SHA-256 checksum are written to `artifacts/`. The release workflow verifies and packages the app. A version tag also needs matching notes in `release-notes/`.
+
+DLC rank targets still need balancing. Live tracking must also be checked against supported Cuphead builds after changes to game-memory handling.
+
+[Architecture and checks](NativeUI/README.md) · [Third-party credits](THIRD-PARTY-NOTICES.md)

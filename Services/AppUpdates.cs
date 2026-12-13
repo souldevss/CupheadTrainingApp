@@ -21,7 +21,10 @@ namespace CupheadTrainingApp.Services
         private const string Executable = "CupheadTrainingApp.exe";
         private static readonly HttpClient Client = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
 
-        internal static Version InstalledVersion { get; } = new Version(
+        internal static Version InstalledVersion
+        {
+            get;
+        } = new Version(
             typeof(AppUpdates).Assembly.GetName().Version.ToString(3));
 
         internal sealed record Release(Version Version, string Notes);
@@ -37,7 +40,8 @@ namespace CupheadTrainingApp.Services
             try
             {
                 var update = await CheckReleaseListAsync(cancellation);
-                if (update != null) return update;
+                if (update != null)
+                    return update;
             }
             catch (HttpRequestException error) when (error.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
             {
@@ -62,7 +66,8 @@ namespace CupheadTrainingApp.Services
             {
                 using var assetRequest = new HttpRequestMessage(HttpMethod.Head, url);
                 using var asset = await Client.SendAsync(assetRequest, cancellation);
-                if (asset.StatusCode == HttpStatusCode.NotFound) return null;
+                if (asset.StatusCode == HttpStatusCode.NotFound)
+                    return null;
                 asset.EnsureSuccessStatusCode();
             }
 
@@ -111,12 +116,14 @@ namespace CupheadTrainingApp.Services
                     if (assets.Contains(package) && assets.Contains(package + ".sha256"))
                         installable.Add(version);
                 }
-                if (releases.RootElement.GetArrayLength() < pageSize) break;
+                if (releases.RootElement.GetArrayLength() < pageSize)
+                    break;
             }
 
             var latest = newer.Where(release => installable.Contains(release.Version))
                 .OrderByDescending(release => release.Version).FirstOrDefault();
-            if (latest == null) return null;
+            if (latest == null)
+                return null;
 
             var changelog = newer.Where(release => release.Version <= latest.Version)
                 .OrderByDescending(release => release.Version)
@@ -137,7 +144,8 @@ namespace CupheadTrainingApp.Services
                 string download = $"https://github.com/{Repository}/releases/download/v{update.Latest.Version}/{archiveName}";
                 string checksum = await Client.GetStringAsync(download + ".sha256", cancellation);
                 var match = Regex.Match(checksum.Trim(), @"\A([a-fA-F0-9]{64})\s+" + Regex.Escape(archiveName) + @"\z");
-                if (!match.Success) throw new InvalidDataException("The release checksum is invalid.");
+                if (!match.Success)
+                    throw new InvalidDataException("The release checksum is invalid.");
 
                 using (var response = await Client.GetAsync(download, HttpCompletionOption.ResponseHeadersRead, cancellation))
                 {
@@ -156,13 +164,7 @@ namespace CupheadTrainingApp.Services
                     string unpacked = Path.Combine(directory, "package");
                     ZipFile.ExtractToDirectory(archive, unpacked);
                     string payload = Path.Combine(unpacked, update.PackageName);
-                    string app = Path.Combine(payload, Executable);
-                    if (!File.Exists(app) ||
-                        FileVersionInfo.GetVersionInfo(app).ProductVersion?.Split('+')[0] != update.Latest.Version.ToString() ||
-                        !(File.Exists(Path.Combine(payload, "design.json")) ||
-                          File.Exists(Path.Combine(payload, "Web", "app-shell.html"))) ||
-                        !File.Exists(Path.Combine(payload, "e_sqlite3.dll")))
-                        throw new InvalidDataException("The update package is incomplete or has the wrong version.");
+                    ValidatePayload(payload, update.Latest.Version);
                 }, cancellation);
 
                 cancellation.ThrowIfCancellationRequested();
@@ -187,11 +189,24 @@ namespace CupheadTrainingApp.Services
             }
             catch
             {
-                try { Directory.Delete(directory, recursive: true); }
+                try
+                {
+                    Directory.Delete(directory, recursive: true);
+                }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
                 throw;
             }
+        }
+
+        internal static void ValidatePayload(string directory, Version expectedVersion)
+        {
+            string app = Path.Combine(directory, Executable);
+            string[] required = { "design.json", "translations.json", "Assets/fonts/cuphead-vogue-bold.ttf",
+                "Assets/sfx/category_select.wav", "e_sqlite3.dll" };
+            if (!File.Exists(app) || required.Any(file => !File.Exists(Path.Combine(directory, file))) ||
+                FileVersionInfo.GetVersionInfo(app).ProductVersion?.Split('+', '-')[0] != expectedVersion.ToString())
+                throw new InvalidDataException("The update package is incomplete or has the wrong version.");
         }
 
         private static string PackageName(Version version) => $"CupheadTrainingApp-{version}-win-x64";

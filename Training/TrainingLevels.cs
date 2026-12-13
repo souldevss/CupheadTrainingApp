@@ -8,13 +8,31 @@ namespace CupheadTrainingApp.Training
     {
         public sealed class LevelDef
         {
-            public string Name { get; init; }
-            public IReadOnlyList<string> SceneIds { get; init; }
+            public string Name
+            {
+                get; init;
+            }
+            public IReadOnlyList<string> SceneIds
+            {
+                get; init;
+            }
             // Multi-scene bosses are tracked throughout, but only finish here.
-            public string CompletionSceneId { get; init; }
-            public bool IsPlatforming { get; init; }
-            public bool IsMausoleum { get; init; }
-            public bool IsDlc { get; init; }
+            public string CompletionSceneId
+            {
+                get; init;
+            }
+            public bool IsPlatforming
+            {
+                get; init;
+            }
+            public bool IsMausoleum
+            {
+                get; init;
+            }
+            public bool IsDlc
+            {
+                get; init;
+            }
         }
 
         public static readonly IReadOnlyList<LevelDef> Category11 = new List<LevelDef>
@@ -66,7 +84,11 @@ namespace CupheadTrainingApp.Training
         };
 
         public static readonly LevelDef Mausoleum = new LevelDef
-        { Name = "Mausoleum", IsMausoleum = true, SceneIds = new[] { "scene_level_mausoleum" } };
+        {
+            Name = "Mausoleum",
+            IsMausoleum = true,
+            SceneIds = new[] { "scene_level_mausoleum" }
+        };
         public static readonly IReadOnlyList<LevelDef> CategoryDlc =
             new[] { Category11[0], Mausoleum }.Concat(DlcBosses).ToArray();
         public static readonly IReadOnlyList<LevelDef> AllBosses = new List<LevelDef>(Category11.Concat(DlcBosses).Append(Mausoleum));

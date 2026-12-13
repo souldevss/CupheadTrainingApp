@@ -11,7 +11,10 @@ internal sealed record NativePreferences(string Language = "en", string Category
 internal static class NativeData
 {
     internal static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
-        { WriteIndented = true, PropertyNameCaseInsensitive = true };
+    {
+        WriteIndented = true,
+        PropertyNameCaseInsensitive = true
+    };
     internal static string AutomaticBackup(string directory) => Path.Combine(directory, "Backups", "cuphead-training-auto-backup.json");
 
     internal static string HistoryPath(string directory, bool protectExisting)
@@ -23,7 +26,11 @@ internal static class NativeData
             string temporary = safety + ".tmp";
             using (var source = new SqliteConnection($"Data Source={path};Mode=ReadOnly;Pooling=False"))
             using (var destination = new SqliteConnection($"Data Source={temporary};Pooling=False"))
-            { source.Open(); destination.Open(); source.BackupDatabase(destination); }
+            {
+                source.Open();
+                destination.Open();
+                source.BackupDatabase(destination);
+            }
             File.Move(temporary, safety, false);
         }
         return path;
@@ -36,22 +43,52 @@ internal static class NativeData
     {
         var preferences = ReadObject(Path.Combine(directory, "preferences.json"));
         if (preferences != null)
-            try { return Normalize(preferences.Deserialize<NativePreferences>(JsonOptions) ?? new()); }
+            try
+            {
+                return Normalize(preferences.Deserialize<NativePreferences>(JsonOptions) ?? new());
+            }
             catch (JsonException) { }
-        return PreferencesFromBackup(ReadObject(AutomaticBackup(directory))) ?? new();
+        try
+        {
+            return PreferencesFromBackup(ReadObject(AutomaticBackup(directory))) ?? new();
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException or FormatException) { return new(); }
     }
     internal static NativePreferences PreferencesFromBackup(JsonNode backup)
     {
+        if (backup is not JsonObject)
+            return null;
         if (backup?["nativePreferences"] is JsonObject native)
             return Normalize(native.Deserialize<NativePreferences>(JsonOptions) ?? new());
-        if (backup?["localStorage"] is not JsonObject storage) return null;
+        if (backup?["localStorage"] is not JsonObject storage)
+            return null;
         int count = int.TryParse(Design.S(storage, "cupheadTrainingAverageCount"), out int value) && value > 0 ? value : 10;
         return Normalize(new(Design.S(storage, "cuphead-training-lang", "en"), Design.S(storage, "cupheadLogCategory", "1-1"), Design.S(storage, "cupheadLightMode") == "true",
             count, Design.S(storage, "cupheadTrainingComparison") == "average"));
     }
+
+    internal sealed record ImportedBackup(RunDatabase.BackupPayload Database, NativePreferences Preferences);
+
+    internal static ImportedBackup ParseBackup(string json)
+    {
+        if (JsonNode.Parse(json) is not JsonObject root)
+            throw new InvalidDataException("Backup must contain a JSON object.");
+        var data = root["database"] ?? root;
+        if (data is not JsonObject database ||
+            !database.Any(property => property.Key.Equals("attempts", StringComparison.OrdinalIgnoreCase) && property.Value is JsonArray))
+            throw new InvalidDataException("Backup is missing its attempt history.");
+        var payload = database.Deserialize<RunDatabase.BackupPayload>(JsonOptions);
+        if (payload?.Attempts == null || payload.Deaths == null)
+            throw new InvalidDataException("Backup is missing attempt or death data.");
+        // Parse settings before the caller changes history or preferences.
+        return new(payload, PreferencesFromBackup(root));
+    }
     static JsonObject ReadObject(string path)
     {
-        try { return File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path)) as JsonObject : null; }
+        try
+        {
+            return File.Exists(path) ? JsonNode.Parse(File.ReadAllText(path)) as JsonObject : null;
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException) { return null; }
     }
     internal static void SavePreferences(string directory, NativePreferences prefs) =>
@@ -71,13 +108,21 @@ internal static class NativeData
             storage["cupheadLogDlcSubOption"] = prefs.Category[4..];
         }
         storage["cupheadLightMode"] = prefs.Light ? "true" : "false";
-        var payload = new { format = "cuphead-training-table-backup", version = 1, exportedAt = DateTime.UtcNow,
-            nativePreferences = prefs, localStorage = storage, database = database.ExportBackup() };
+        var payload = new
+        {
+            format = "cuphead-training-table-backup",
+            version = 1,
+            exportedAt = DateTime.UtcNow,
+            nativePreferences = prefs,
+            localStorage = storage,
+            database = database.ExportBackup()
+        };
         WriteAtomic(path, JsonSerializer.Serialize(payload, JsonOptions));
     }
     static void WriteAtomic(string path, string text)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
-        File.WriteAllText(path + ".tmp", text); File.Move(path + ".tmp", path, true);
+        File.WriteAllText(path + ".tmp", text);
+        File.Move(path + ".tmp", path, true);
     }
 }

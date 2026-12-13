@@ -6,32 +6,24 @@ namespace CupheadMusicPlayer.Engine.Memory
 {
     internal static class WinAPI
     {
-        [DllImport("kernel32.dll", SetLastError = true)]
-        public static extern bool ReadProcessMemory(IntPtr hProcess, IntPtr lpBaseAddress, [Out] byte[] lpBuffer, int dwSize, out int lpNumberOfBytesRead);
+        public static unsafe bool ReadProcessMemory(IntPtr process, IntPtr address, byte[] buffer, int size, out int bytesRead)
+        {
+            if ((uint)size > buffer.Length)
+                throw new ArgumentOutOfRangeException(nameof(size));
+            fixed (byte* destination = buffer)
+            {
+                bool success = ReadProcessMemoryFast(process, address, destination, (nuint)size, out var read);
+                bytesRead = (int)Math.Min((nuint)size, read);
+                return success;
+            }
+        }
 
         [DllImport("kernel32.dll", EntryPoint = "ReadProcessMemory", SetLastError = true)]
         public static extern unsafe bool ReadProcessMemoryFast(IntPtr process, IntPtr address, void* buffer, nuint size, out nuint bytesRead);
 
         [DllImport("kernel32.dll", SetLastError = true)]
-        public static extern bool WriteProcessMemory(IntPtr hProcess, IntPtr lpBaseAddress, [Out] byte[] lpBuffer, int dwSize, out int lpNumberOfBytesWritten);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         public static extern bool IsWow64Process(IntPtr hProcess, [MarshalAs(UnmanagedType.Bool)] out bool wow64Process);
-
-        [DllImport("psapi.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        public static extern bool EnumProcessModulesEx(IntPtr hProcess, [Out] IntPtr[] lphModule, uint cb, out uint lpcbNeeded, uint dwFilterFlag);
-
-        [DllImport("psapi.dll", SetLastError = true)]
-        public static extern uint GetModuleFileNameEx(IntPtr hProcess, IntPtr hModule, [Out] StringBuilder lpBaseName, uint nSize);
-
-        [DllImport("psapi.dll")]
-        public static extern uint GetModuleBaseName(IntPtr hProcess, IntPtr hModule, [Out] StringBuilder lpBaseName, uint nSize);
-
-        [DllImport("psapi.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        public static extern bool GetModuleInformation(IntPtr hProcess, IntPtr hModule, out ModuleInfo lpmodinfo, uint cb);
 
         [DllImport("kernel32.dll", SetLastError = true)]
         public static extern int VirtualQueryEx(IntPtr hProcess, IntPtr lpAddress, out MemInfo lpBuffer, int dwLength);

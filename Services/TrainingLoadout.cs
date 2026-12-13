@@ -10,12 +10,16 @@ namespace CupheadMusicPlayer.Engine
             if (peashooterOnly)
                 return Super == None && Charm == None && ((Primary == Peashooter && Secondary == None)
                     || (Secondary == Peashooter && Primary == None)) ? (dlc ? "DLC:shared" : legacy ? "legacy" : "1-1") : null;
-            if (Super != None || Charm != (dlc ? ChaliceCharm : None)) return null;
-            if (legacy) return Primary == Lobber && Secondary == Roundabout ? "legacy" : null;
+            if (Super != None || Charm != (dlc ? ChaliceCharm : None))
+                return null;
+            if (legacy)
+                return Primary == Lobber && Secondary == Roundabout ? "legacy" : null;
             bool HasPair(int weapon) => (Primary == weapon && Secondary == Spread)
                 || (Secondary == weapon && Primary == Spread);
-            if (HasPair(Lobber)) return dlc ? "DLC:lobber" : "1-1";
-            if (dlc && HasPair(Charge)) return "DLC:charge";
+            if (HasPair(Lobber))
+                return dlc ? "DLC:lobber" : "1-1";
+            if (dlc && HasPair(Charge))
+                return "DLC:charge";
             return null;
         }
     }

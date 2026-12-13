@@ -7,14 +7,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <StartupObject>CupheadTrainingApp.Native.Entry</StartupObject>
-    <DefineConstants>$(DefineConstants);NATIVE_PRODUCTION</DefineConstants>
     <TieredCompilation>false</TieredCompilation>
     <RootNamespace>CupheadTrainingApp</RootNamespace>
     <AssemblyName>CupheadTrainingApp</AssemblyName>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
     <ApplicationIcon>App.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en;pt-BR</SatelliteResourceLanguages>
-    <Version>1.6.0</Version>
+    <Version>1.6.1</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <PropertyGroup Condition="'$(DeveloperBuild)' == 'true'">
@@ -30,16 +29,12 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="scripts\ApplyUpdate.ps1" LogicalName="ApplyUpdate.ps1" />
-    <Content Include="NativeUI\design.json;NativeUI\graph-parity-cases.json" Link="%(Filename)%(Extension)">
+    <Content Include="NativeUI\design.json;NativeUI\translations.json;NativeUI\graph-parity-cases.json" Link="%(Filename)%(Extension)">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
-    <Content Include="NativeUI\boss-log.png" Link="Web/assets/icons/boss-log.png" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="NativeUI\isle-one.png" Link="Web/assets/Isles/isle-one.png" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Web\assets\**\*" Exclude="Web\assets\backgrounds\layout box.png;Web\assets\Isles\ch-inkwell-isle-one.webp">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
+    <Content Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
     <!-- v1.4's updater requires this marker when validating its next package. -->
-    <Content Include="LegacyWebView\NativeUpdateMarker.html" Link="Web/app-shell.html" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="scripts\NativeUpdateMarker.html" Link="Web/app-shell.html" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="ExcludeWpfRuntimeAssets"
           AfterTargets="ResolveRuntimePackAssets"

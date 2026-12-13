@@ -5,7 +5,10 @@ namespace CupheadMusicPlayer.Engine.Memory
 {
     public class FindPointerSignature : IFindPointer
     {
-        public PointerVersion Version { get; private set; }
+        public PointerVersion Version
+        {
+            get; private set;
+        }
         private readonly AutoDeref AutoDeref;
         private readonly string Signature;
         private readonly MemorySearcher Searcher;
@@ -29,7 +32,8 @@ namespace CupheadMusicPlayer.Engine.Memory
         public void VerifyPointer(Process program, ref IntPtr pointer)
         {
             DateTime now = DateTime.Now;
-            if (now <= LastVerified) return;
+            if (now <= LastVerified)
+                return;
 
             bool isValid = Searcher.VerifySignature(program, BasePtr, Signature);
             LastVerified = now.AddSeconds(1);
@@ -37,7 +41,8 @@ namespace CupheadMusicPlayer.Engine.Memory
             {
                 int offset = CalculateRelative(program);
                 IntPtr verify = ProgramPointer.DerefPointer(program, IntPtr.Add(BasePtr, offset), AutoDeref);
-                if (verify != pointer) pointer = verify;
+                if (verify != pointer)
+                    pointer = verify;
                 return;
             }
 
@@ -45,26 +50,12 @@ namespace CupheadMusicPlayer.Engine.Memory
             pointer = IntPtr.Zero;
         }
 
-        public IntPtr FindPointer(Process program, string asmName)
-            => ProgramPointer.DerefPointer(program, GetPointer(program, asmName), AutoDeref);
+        public IntPtr FindPointer(Process program)
+            => ProgramPointer.DerefPointer(program, GetPointer(program), AutoDeref);
 
-        private IntPtr GetPointer(Process program, string asmName)
+        private IntPtr GetPointer(Process program)
         {
-            if (string.IsNullOrEmpty(asmName))
-            {
-                Searcher.MemoryFilter = delegate (MemInfo info)
-                {
-                    return (uint)(info.State & 0x1000) != 0 && (uint)(info.Protect & 0x40) != 0 && (uint)(info.Protect & 0x100) == 0;
-                };
-            }
-            else
-            {
-                Tuple<IntPtr, IntPtr> range = ProgramPointer.GetAddressRange(program, asmName);
-                Searcher.MemoryFilter = delegate (MemInfo info)
-                {
-                    return (ulong)info.BaseAddress >= (ulong)range.Item1 && (ulong)info.BaseAddress <= (ulong)range.Item2 && (uint)(info.State & 0x1000) != 0 && (uint)(info.Protect & 0x20) != 0 && (uint)(info.Protect & 0x100) == 0;
-                };
-            }
+            Searcher.MemoryFilter = info => (info.State & 0x1000) != 0 && (info.Protect & 0x40) != 0 && (info.Protect & 0x100) == 0;
 
             BasePtr = Searcher.FindSignature(program, Signature);
             if (BasePtr != IntPtr.Zero)
@@ -78,9 +69,9 @@ namespace CupheadMusicPlayer.Engine.Memory
 
         private int CalculateRelative(Process program)
         {
+            if (Relative == null || Relative.Length == 0)
+                return 0;
             int maxIndex = Relative.Length - 1;
-            if (Relative == null || maxIndex < 0) return 0;
-
             int offset = 0;
             for (int i = 0; i < maxIndex; i++)
             {

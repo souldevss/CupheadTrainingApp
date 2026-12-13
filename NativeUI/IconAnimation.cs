@@ -23,7 +23,8 @@ internal sealed partial class NativeForm
     {
         var now = Clock;
         var next = hits.LastOrDefault(hit => hit.Box.Contains(mouse)).Box;
-        if (!buttonArt.ContainsKey(next)) next = RectangleF.Empty;
+        if (!buttonArt.ContainsKey(next))
+            next = RectangleF.Empty;
         if (next != hoveredButton)
         {
             Retarget(hoveredButton, 0);
@@ -52,7 +53,8 @@ internal sealed partial class NativeForm
 
         void Retarget(RectangleF box, double target)
         {
-            if (box.IsEmpty) return;
+            if (box.IsEmpty)
+                return;
             buttonTweens.TryGetValue(box, out var previous);
             buttonTweens[box] = (HoverValue(previous, now), target, now);
         }

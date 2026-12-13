@@ -1,6 +1,6 @@
 param(
     [ValidatePattern('^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$')]
-    [string]$Version = '1.6.0'
+    [string]$Version = '1.6.1'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -19,7 +19,7 @@ dotnet publish (Join-Path $projectRoot 'CupheadTrainingApp.csproj') `
     -p:DebugType=None -p:DebugSymbols=false
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed.' }
 
-foreach ($required in @('CupheadTrainingApp.exe', 'design.json', 'Web/app-shell.html', 'Web/assets/fonts/cuphead-vogue-bold.ttf', 'e_sqlite3.dll')) {
+foreach ($required in @('CupheadTrainingApp.exe', 'design.json', 'translations.json', 'Web/app-shell.html', 'Assets/fonts/cuphead-vogue-bold.ttf', 'Assets/sfx/category_select.wav', 'e_sqlite3.dll')) {
     if (-not (Test-Path -LiteralPath (Join-Path $publishDirectory $required))) {
         throw "Published package is missing $required"
     }

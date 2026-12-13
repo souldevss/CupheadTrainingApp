@@ -12,7 +12,10 @@ namespace CupheadMusicPlayer.Engine
     {
         internal static PointerVersion ReadBaseVersion(Process program)
         {
-            try { return ReadBaseVersion(program.MainModule.FileName); }
+            try
+            {
+                return ReadBaseVersion(program.MainModule.FileName);
+            }
             catch (Exception error) when (error is Win32Exception || error is InvalidOperationException)
             {
                 return PointerVersion.Unknown;
@@ -29,11 +32,13 @@ namespace CupheadMusicPlayer.Engine
                 string dataDirectory = Path.Combine(game.FullName, Path.GetFileNameWithoutExtension(executable) + "_Data");
                 string assembly = Path.Combine(dataDirectory, "Managed", "Assembly-CSharp.dll");
                 var detected = ReadAssemblyBaseVersion(assembly);
-                if (detected.HasValue) return detected.Value;
+                if (detected.HasValue)
+                    return detected.Value;
                 if (!string.Equals(Path.GetFileName(dataDirectory), "Cuphead_Data", StringComparison.OrdinalIgnoreCase))
                 {
                     detected = ReadAssemblyBaseVersion(Path.Combine(game.FullName, "Cuphead_Data", "Managed", "Assembly-CSharp.dll"));
-                    if (detected.HasValue) return detected.Value;
+                    if (detected.HasValue)
+                        return detected.Value;
                 }
                 return PointerVersion.Unknown;
             }
@@ -50,12 +55,14 @@ namespace CupheadMusicPlayer.Engine
             {
                 using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 using var pe = new PEReader(stream, PEStreamOptions.PrefetchMetadata);
-                if (!pe.HasMetadata) return null;
+                if (!pe.HasMetadata)
+                    return null;
                 var metadata = pe.GetMetadataReader();
                 foreach (var handle in metadata.TypeDefinitions)
                 {
                     var type = metadata.GetTypeDefinition(handle);
-                    if (!metadata.StringComparer.Equals(type.Name, "AbstractLevelWeapon")) continue;
+                    if (!metadata.StringComparer.Equals(type.Name, "AbstractLevelWeapon"))
+                        continue;
                     bool hasBasicWeapon = false, hasWeaponCoroutine = false, hasCooldown = false;
                     foreach (var methodHandle in type.GetMethods())
                     {
