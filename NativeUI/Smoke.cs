@@ -21,6 +21,10 @@ internal sealed partial class NativeForm
 
     async Task RunSmokeAsync()
     {
+        // Override the desktop's default window limit so CI captures the same viewport.
+        MaximumSize = SizeFromClientSize(new Size(1366, 850));
+        ClientSize = new Size(1366, 850);
+        Check(ClientSize == new Size(1366, 850), "Smoke verification requires a 1366 by 850 viewport");
         await Task.Delay(100);
         Directory.CreateDirectory(smokeDir);
         int screenshots = 0;
