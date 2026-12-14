@@ -2,7 +2,7 @@
 
 A Windows practice tracker for Cuphead speedruns. It records clears, deaths and playtime, then compares your times with rank targets.
 
-[Download v1.6.1](https://github.com/souldevss/CupheadTrainingApp/releases/tag/v1.6.1) · [Release notes](release-notes/v1.6.1.md) · [Web training table](https://souldevss.github.io/CupheadTrainingTable/)
+[Download v1.6.2](https://github.com/souldevss/CupheadTrainingApp/releases/tag/v1.6.2) · [Release notes](release-notes/v1.6.2.md) · [Web training table](https://souldevss.github.io/CupheadTrainingTable/)
 
 > [!CAUTION]
 > Releases are unsigned. Windows SmartScreen or Smart App Control can block the executable or its DLLs.
@@ -12,7 +12,7 @@ A Windows practice tracker for Cuphead speedruns. It records clears, deaths and 
 
 ## Install
 
-1. Download `CupheadTrainingApp-1.6.1-win-x64.zip`.
+1. Download `CupheadTrainingApp-1.6.2-win-x64.zip`.
 2. Extract the entire ZIP and open `CupheadTrainingApp.exe`.
 3. Start Cuphead. The status bar shows when the tracker connects.
 
@@ -69,10 +69,12 @@ Verification uses temporary history. It checks tracking transitions, database im
 To create a ZIP with .NET included:
 
 ```powershell
-.\scripts\Publish.ps1 -Version 1.6.1
+.\scripts\Publish.ps1 -Version 1.6.2
 ```
 
-The ZIP and SHA-256 checksum are written to `artifacts/`. The release workflow verifies and packages the app. A version tag also needs matching notes in `release-notes/`.
+The ZIP and SHA-256 checksum are written to `artifacts/`. Publishing runs verification against the bundled executable before it writes the checksum. Diagnostic screenshots stay outside the ZIP. A version tag also needs matching notes in `release-notes/`.
+
+Self-contained Release builds compress the managed assemblies into the executable. SQLite and the app assets remain beside it. The download still includes .NET. Trimming stays disabled because Windows Forms depends on COM marshalling that the trimmer cannot preserve safely.
 
 DLC rank targets still need balancing. Live tracking must also be checked against supported Cuphead builds after changes to game-memory handling.
 

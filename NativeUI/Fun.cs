@@ -79,24 +79,8 @@ internal sealed partial class NativeForm
             void Draw(Graphics target, RectangleF area)
             {
                 Fill(target, pianoOpen == piano ? d.Selection : d.Deep, area);
-                float cx = area.X + area.Width / 2, cy = area.Y + area.Height / 2;
-                if (piano)
-                {
-                    target.FillRectangle(Brushes.Ivory, cx - 12, cy - 8, 24, 16);
-                    for (int i = 1; i < 4; i++)
-                    {
-                        float boundary = cx - 12 + i * 6;
-                        target.DrawLine(Pens.Black, boundary, cy - 8, boundary, cy + 8);
-                        if (i < 3)
-                            target.FillRectangle(Brushes.Black, boundary - 2, cy - 8, 4, 10);
-                    }
-                }
-                else
-                {
-                    for (int i = 0; i < 6; i++)
-                        target.FillPie(i % 2 == 0 ? Brushes.Goldenrod : Brushes.IndianRed, cx - 10, cy - 10, 20, 20, i * 60, 60);
-                    target.FillPolygon(Brushes.Ivory, new PointF[] { new(cx - 3, cy - 13), new(cx + 3, cy - 13), new(cx, cy - 6) });
-                }
+                ImageAt(target, piano ? "Assets/icons/piano.png" : "Assets/icons/wheel.png",
+                    new RectangleF(area.X + (area.Width - 26) / 2, area.Y + (area.Height - 26) / 2, 26, 26));
             }
             Draw(g, rect);
             if (pianoOpen == piano)

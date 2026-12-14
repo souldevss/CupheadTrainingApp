@@ -1,6 +1,6 @@
 param(
     [ValidatePattern('^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$')]
-    [string]$Version = '1.6.1'
+    [string]$Version = '1.6.2'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -38,7 +38,14 @@ if ([Enum]::IsDefined([IO.Compression.CompressionLevel], 'SmallestSize')) {
     $compression = [IO.Compression.CompressionLevel]::SmallestSize
 }
 [IO.Compression.ZipFile]::CreateFromDirectory($publishDirectory, $archive, $compression, $true)
+# Test the self-contained executable after archiving so diagnostic screenshots stay out of the ZIP.
+& (Join-Path $PSScriptRoot 'Verify.ps1') -ApplicationDirectory $publishDirectory
 $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  $packageName.zip" | Set-Content -LiteralPath "$archive.sha256" -Encoding ascii
 Write-Host "Package: $archive"
+$archiveBytes = (Get-Item -LiteralPath $archive).Length
+$installedBytes = (Get-ChildItem -LiteralPath $publishDirectory -Recurse -File |
+    Where-Object { -not $_.FullName.StartsWith((Join-Path $publishDirectory 'screenshots') + [IO.Path]::DirectorySeparatorChar) } |
+    Measure-Object -Property Length -Sum).Sum
+Write-Host ("Download: {0:N2} MB; installed: {1:N2} MB" -f ($archiveBytes / 1MB), ($installedBytes / 1MB))
 

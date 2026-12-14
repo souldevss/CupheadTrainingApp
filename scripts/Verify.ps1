@@ -1,7 +1,8 @@
 param(
     [ValidateSet('Debug', 'Release')]
     [string]$Configuration = 'Release',
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [string]$ApplicationDirectory
 )
 
 $ErrorActionPreference = 'Stop'
@@ -51,11 +52,11 @@ foreach ($document in $documents) {
     }
 }
 
-if (-not $SkipBuild) {
+if (-not $SkipBuild -and -not $ApplicationDirectory) {
     dotnet build (Join-Path $projectRoot 'CupheadTrainingApp.csproj') -c $Configuration
     if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 }
-$output = Join-Path $projectRoot "bin/$Configuration/net8.0-windows"
+$output = if ($ApplicationDirectory) { (Resolve-Path -LiteralPath $ApplicationDirectory).Path } else { Join-Path $projectRoot "bin/$Configuration/net8.0-windows" }
 $program = Join-Path $output 'CupheadTrainingApp.exe'
 $smoke = Start-Process -FilePath $program -ArgumentList '--smoke' -WorkingDirectory $output -WindowStyle Hidden -PassThru
 try {

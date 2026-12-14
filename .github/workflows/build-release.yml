@@ -21,10 +21,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - name: Verify native app
-        shell: pwsh
-        run: ./scripts/Verify.ps1
-      - name: Package Windows app
+      - name: Package and verify Windows app
         shell: pwsh
         run: |
           $project = [xml](Get-Content -LiteralPath CupheadTrainingApp.csproj -Raw)
