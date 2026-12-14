@@ -56,6 +56,7 @@ internal sealed partial class NativeForm
                         await VerifyWheelSpin();
                     if (screen == "table")
                         VerifyTableComparison();
+                    if (screen == "training") VerifyPersonalBestEditing();
                     using var image = CaptureClient();
                     image.Save(Path.Combine(smokeDir, $"{language}-{(light ? "light" : "dark")}-{screen}.png"));
                     screenshots++;

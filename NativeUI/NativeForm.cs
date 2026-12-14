@@ -107,11 +107,14 @@ internal sealed partial class NativeForm : Form
             font.Dispose();
         fonts.Dispose();
         clickSound.Dispose();
+        timeEntryLoop.Dispose();
+        timeEntryEnd.Dispose();
     }
     void RefreshStats()
     {
         RefreshWheelCategory();
         stats = db.GetCategoryStats(d.Category);
+        personalBests = db.GetPersonalBests(d.Category);
         activity = db.GetCategoryActivity(d.Category);
         revision = db.Revision;
         chartKey = null;
@@ -132,6 +135,7 @@ internal sealed partial class NativeForm : Form
 
     void Navigate(string next)
     {
+        FinishPersonalBestEdit();
         StopPiano();
         editingCount = false;
         graphBox = sliderBox = RectangleF.Empty;

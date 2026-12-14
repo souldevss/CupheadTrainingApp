@@ -51,6 +51,7 @@ internal sealed partial class NativeForm
 
     void CloseSession(string path)
     {
+        FinishPersonalBestEdit();
         try
         {
             if (!smoke)

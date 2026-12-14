@@ -4,6 +4,7 @@ namespace CupheadTrainingApp.Native;
 
 internal sealed partial class NativeForm
 {
+    Dictionary<string, double> personalBests = new();
     void ComparisonControls(Graphics g, float x, float y, float w)
     {
         string label = d.T("training.comparison"), pb = d.T("training.pb"), average = d.T("training.average-of");
@@ -42,7 +43,10 @@ internal sealed partial class NativeForm
     double? Comparison(string name)
     {
         if (!averageComparison)
-            return Stat(name).BestClearSeconds;
+        {
+            double? recorded = Stat(name).BestClearSeconds;
+            return personalBests.TryGetValue(name, out double manual) ? Math.Min(manual, recorded ?? manual) : recorded;
+        }
         return RecentClearAverage(activity, name, comparisonCount);
     }
 

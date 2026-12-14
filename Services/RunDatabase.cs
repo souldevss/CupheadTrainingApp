@@ -5,7 +5,7 @@ using Microsoft.Data.Sqlite;
 
 namespace CupheadTrainingApp.Services
 {
-    public sealed class RunDatabase : IDisposable
+    public sealed partial class RunDatabase : IDisposable
     {
         private readonly SqliteConnection connection;
         public long Revision
@@ -59,7 +59,19 @@ CREATE TABLE IF NOT EXISTS death_events (
   boss_name TEXT NOT NULL,
   scene_id TEXT NOT NULL,
   recorded_at TEXT NOT NULL
-);";
+);
+CREATE TABLE IF NOT EXISTS personal_bests (
+  category_key TEXT NOT NULL,
+  boss_name TEXT NOT NULL,
+  time_seconds REAL NOT NULL CHECK(time_seconds > 0),
+  PRIMARY KEY(category_key, boss_name)
+);
+CREATE TRIGGER IF NOT EXISTS improve_personal_best AFTER INSERT ON attempts
+WHEN NEW.cleared = 1 AND NEW.time_seconds > 0
+BEGIN
+  UPDATE personal_bests SET time_seconds = MIN(time_seconds, NEW.time_seconds)
+  WHERE category_key = NEW.category_key AND boss_name = NEW.boss_name;
+END;";
             cmd.ExecuteNonQuery();
 
             foreach (string categoryTable in new[] { "attempts", "death_events" })
@@ -298,6 +310,7 @@ SELECT id, kind, boss_name, cleared, time_seconds, recorded_at, category_key FRO
                         CategoryKey = reader.IsDBNull(4) ? null : reader.GetString(4)
                     });
             }
+            ExportPersonalBests(payload);
             return payload;
         }
 
@@ -375,6 +388,7 @@ SELECT $boss, $scene, $at, $category FROM missing WHERE n <= $count;";
                 deathCommand.Parameters["$count"].Value = count;
                 inserted += deathCommand.ExecuteNonQuery();
             }
+            inserted += ImportPersonalBests(payload, transaction);
             transaction.Commit();
             if (inserted > 0)
                 Revision++;
@@ -471,6 +485,7 @@ SELECT $boss, $scene, $at, $category FROM missing WHERE n <= $count;";
         {
             public List<BackupAttempt> Attempts { get; set; } = new List<BackupAttempt>();
             public List<BackupDeath> Deaths { get; set; } = new List<BackupDeath>();
+            public List<PersonalBest> PersonalBests { get; set; } = new();
         }
 
         public sealed class BackupAttempt

@@ -89,6 +89,7 @@ internal sealed partial class NativeForm
     }
     protected override void OnMouseDown(MouseEventArgs e)
     {
+        if (personalBestEditor?.Visible == true) Focus();
         base.OnMouseDown(e);
         if (e.Button != MouseButtons.Left)
             return;
@@ -175,6 +176,7 @@ internal sealed partial class NativeForm
     }
     protected override void OnMouseWheel(MouseEventArgs e)
     {
+        FinishPersonalBestEdit();
         if ((ModifierKeys & Keys.Control) != 0)
         {
             zoom = Math.Clamp(zoom + (e.Delta > 0 ? .1f : -.1f), .65f, 1.6f);

@@ -96,7 +96,10 @@
     "fun.piano": "Piano",
     "fun.midi-unavailable": "Audio is unavailable.",
     "autolog.average": "Average",
-    "ui.cancel": "Cancel"
+    "ui.cancel": "Cancel",
+    "training.edit-pb": "PB (m:ss.xx)",
+    "training.pb-hint": "Click to edit PB · blank removes the typed time",
+    "training.invalid-pb": "Enter a positive time, such as 42.35 or 1:02.35 (up to 24 hours)."
   },
   "pt-BR": {
     "autolog.comparison-title": "Comparação de chefes",
@@ -195,6 +198,9 @@
     "fun.piano": "Piano",
     "fun.midi-unavailable": "Áudio indisponível.",
     "autolog.average": "Média",
-    "ui.cancel": "Cancelar"
+    "ui.cancel": "Cancelar",
+    "training.edit-pb": "PB (m:ss.xx)",
+    "training.pb-hint": "Clique para editar o PB · deixe vazio para remover o tempo digitado",
+    "training.invalid-pb": "Digite um tempo positivo, como 42,35 ou 1:02,35 (até 24 horas)."
   }
 }

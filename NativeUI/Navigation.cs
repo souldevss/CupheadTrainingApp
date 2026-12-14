@@ -16,6 +16,7 @@ internal sealed partial class NativeForm
     };
     void ChangeCategory(string category)
     {
+        FinishPersonalBestEdit();
         if (d.Category == category)
             return;
         StartWeaponMenu(category.StartsWith("DLC", StringComparison.Ordinal));

@@ -82,6 +82,24 @@ internal static class DatabaseVerification
                 database.ClearAttempts();
                 check(database.ExportBackup().Attempts.Count == 0 && database.ExportBackup().Deaths.Count == 0,
                     "Clear history removes attempts and deaths together");
+                database.SetPersonalBest("1-1", "Goopy Le Grande", 20);
+                check(database.GetCategoryStats("1-1").Count == 0 && database.GetCategoryActivity("1-1").Count == 0,
+                    "Typed PB must not create activity, playtime or graph data");
+                database.InsertAttempt("Goopy Le Grande","test",false,5,DateTime.UtcNow,"1-1");
+                check(database.GetPersonalBests("1-1")["Goopy Le Grande"] == 20, "Failed runs cannot improve PBs");
+                database.InsertAttempt("Goopy Le Grande","test",true,25,DateTime.UtcNow,"1-1");
+                check(database.GetPersonalBests("1-1")["Goopy Le Grande"] == 20, "Slower clears preserve PB");
+                database.InsertAttempt("Goopy Le Grande","test",true,15,DateTime.UtcNow,"1-1");
+                check(database.GetPersonalBests("1-1")["Goopy Le Grande"] == 15, "Faster clears improve PB");
+                check(database.GetPersonalBests("legacy").Count == 0, "PB categories stay separate");
+                database.SetPersonalBest("DLC:lobber","Forest Follies",32.5);
+                check(database.GetPersonalBests("DLC:charge")["Forest Follies"] == 32.5, "Pre-weapon DLC PBs are shared");
+                var pbBackup = database.ExportBackup();
+                database.SetPersonalBest("1-1","Goopy Le Grande",null);
+                database.ImportBackup(pbBackup);
+                check(database.GetPersonalBests("1-1")["Goopy Le Grande"] == 15, "Backup restores independent PBs");
+                database.ClearAttempts();
+                check(database.GetPersonalBests("1-1")["Goopy Le Grande"] == 15, "Clearing attempts preserves independent PBs");
             }
 
             // Recreate an old row carrying two deaths in an explicitly tagged Legacy category.

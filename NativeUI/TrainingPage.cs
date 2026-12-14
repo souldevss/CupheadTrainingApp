@@ -57,6 +57,14 @@ internal sealed partial class NativeForm
             Fill(g, time.HasValue ? d.RankBg(rank) : d.Deep, new RectangleF(x + w - 120, y, 120, 30));
             TextAt(g, time.HasValue ? Design.Time(time.Value) : "—", x + w - 116, y + 1, 78, 16, time.HasValue ? d.RankInk(rank) : d.Muted);
             TextAt(g, time.HasValue ? d.Ranks[rank] : "—", x + w - 39, y + 1, 37, 14, time.HasValue ? d.RankInk(rank) : d.Muted);
+            if (!averageComparison) {
+                var input = new RectangleF(x+w-120,y,120,30);
+                personalBestInputs[name] = input;
+                PositionPersonalBestEditor(name,input);
+                using var pen = new Pen(time.HasValue ? d.RankInk(rank) : d.Border);
+                g.DrawLine(pen,input.Left+4,input.Bottom-3,input.Right-42,input.Bottom-3);
+                Hit(input,()=>EditPersonalBest(name),d.T("training.pb-hint"));
+            }
             y += 30;
         }
     }

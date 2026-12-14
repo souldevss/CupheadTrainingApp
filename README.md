@@ -2,7 +2,7 @@
 
 A Windows practice tracker for Cuphead speedruns. It records clears, deaths and playtime, then compares your times with rank targets.
 
-[Download v1.6.2](https://github.com/souldevss/CupheadTrainingApp/releases/tag/v1.6.2) · [Release notes](release-notes/v1.6.2.md) · [Web training table](https://souldevss.github.io/CupheadTrainingTable/)
+[Download v1.6.3](https://github.com/souldevss/CupheadTrainingApp/releases/tag/v1.6.3) · [Release notes](release-notes/v1.6.3.md) · [Web training table](https://souldevss.github.io/CupheadTrainingTable/)
 
 > [!CAUTION]
 > Releases are unsigned. Windows SmartScreen or Smart App Control can block the executable or its DLLs.
@@ -12,7 +12,7 @@ A Windows practice tracker for Cuphead speedruns. It records clears, deaths and 
 
 ## Install
 
-1. Download `CupheadTrainingApp-1.6.2-win-x64.zip`.
+1. Download `CupheadTrainingApp-1.6.3-win-x64.zip`.
 2. Extract the entire ZIP and open `CupheadTrainingApp.exe`.
 3. Start Cuphead. The status bar shows when the tracker connects.
 
@@ -30,6 +30,8 @@ The download includes .NET and requires 64-bit Windows. The app uses Windows For
 | King Dice | Spin the boss wheel or play the piano. |
 
 The piano uses Q through P for white keys and the intervening number keys for black keys. Z and X change the octave. You can also use the octave buttons or hold the left mouse button and slide across notes.
+
+In Training, select PB and click an underlined time to type your personal best directly in the row. Valid times save as you type. Enter or Tab moves to the next boss. Typed PBs are separate from recorded attempts and historical graphs, are included in backups, and improve automatically when a faster clear is recorded. Training uses the faster of the typed PB and the best recorded clear. Clearing a typed PB falls back to recorded history.
 
 Training and Time table share the PB or recent-average selection. Rank markers also appear in Total times. Both pages hide the Residual row but include residual in Sum of best.
 
@@ -69,7 +71,7 @@ Verification uses temporary history. It checks tracking transitions, database im
 To create a ZIP with .NET included:
 
 ```powershell
-.\scripts\Publish.ps1 -Version 1.6.2
+.\scripts\Publish.ps1 -Version 1.6.3
 ```
 
 The ZIP and SHA-256 checksum are written to `artifacts/`. Publishing runs verification against the bundled executable before it writes the checksum. Diagnostic screenshots stay outside the ZIP. A version tag also needs matching notes in `release-notes/`.
